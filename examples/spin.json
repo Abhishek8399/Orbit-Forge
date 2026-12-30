@@ -1,0 +1,10 @@
+{
+ "width":720, "height":720, "seconds":4,
+ "camera":{"pos":[0,1,5.5],"target":[0,0,0],"orbit":[0,90,0],"fov":32},
+ "objects":[
+   {"shape":"torus","mat":"brass","scale":[2.4,2.4,2.4],"rot":[72,0,0],"spin":[0,30,0]},
+   {"shape":"torus","mat":"steel","scale":[1.86,1.86,1.86],"rot":[36,0,0],"spin":[0,-52,0]},
+   {"shape":"sphere","mat":"teal","scale":[1.29,1.29,1.29]},
+   {"shape":"box","mat":"lamp","bevel":0.24,"pos":[0,0,0.69],"scale":[0.048,0.13,0.066],"array":{"count":28,"turn":[0,12.857142857,0]}}
+ ]
+}

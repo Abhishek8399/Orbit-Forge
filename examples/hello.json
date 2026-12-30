@@ -1,0 +1,19 @@
+{
+  "seconds": 5, "fps": 24, "width": 960, "height": 540,
+  "sky": {"stars": true, "top": "#061028", "bottom": "#185169"},
+  "camera": {
+    "pos": [-2.5,2.52,7.3], "target": [0,1.48,0], "fov": 32,
+    "keys": [
+      {"t":2.65,"pos":[1.6,2.22,6.56],"target":[0,1.57,0],"fov":33},
+      {"t":3.12,"pos":[2.32,2.41,6.45],"target":[0,1.58,0]},
+      {"t":5,"pos":[3.15,2.9,7.44],"target":[0,1.55,0],"fov":31}
+    ]
+  },
+  "objects": [
+    {"shape":"stage"},
+    {"shape":"robot","id":"Tavi","pos":[-0.4,0,0],"action":"wave","face":"happy",
+      "cues":[{"t":1.72,"action":"point","face":"surprised"},{"t":2.7,"action":"nod","face":"talk"},{"t":3.65,"action":"dance","face":"happy"}]},
+    {"shape":"planet","pos":[2.05,2.64,-0.46],"scale":[0.91,0.91,0.91],
+      "keys":[{"t":2.35,"pos":[1.94,1.85,-0.53],"rot":[-8,-26,8]},{"t":5,"pos":[1.88,2.41,-0.68]}]}
+  ]
+}

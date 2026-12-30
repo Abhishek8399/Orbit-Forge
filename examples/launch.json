@@ -1,0 +1,54 @@
+{
+ "width": 720, "height": 960, "seconds": 6, "fps": 24, "detail": 72,
+ "sky": {"top":"#100f2c","bottom":"#3d4478","stars":true,"key":{"dir":[-3,5,4],"color":"#fff0d9","power":1.25,"soft":0.052}},
+ "camera": {
+  "pos":[2.38,1.81,5.85], "target":[0,1.45,0], "fov":36,
+  "aperture":0.002, "shutter":0.008,
+  "keys":[{"t":2,"pos":[-1.72,1.66,5.82],"target":[0,1.45,0]},
+          {"t":3.6,"pos":[-2.9,1.8,5.7],"target":[0,2.35,0]},
+          {"t":6,"pos":[1.2,7.8,6.4],"target":[0,9.4,0]}]
+ },
+ "materials":{
+  "hull":{"color":"#ffedd0","metal":0.27,"rough":0.34},
+  "paint":{"color":"#e73a28","metal":0.27,"rough":0.24},
+  "port":{"color":"#084674","metal":0.7,"rough":0.14},
+  "jet":{"color":"#49dfff","glow":2.8,"rough":0.45},
+  "night":{"color":"#101633","metal":0.15,"rough":0.5}
+ },
+ "objects":[
+  {"shape":"planet","pos":[-2.27,2.94,-2.3],"scale":[0.8,0.8,0.8]},
+  {"id":"dock","shape":"group","pos":[0,-0.08,0],"children":[
+   {"shape":"lathe","mat":"night","profile":[[0,-0.25],[1.59,-0.25],[1.64,-0.16],[1.64,-0.08],[1.55,0],[0,0]]},
+   {"shape":"torus","mat":"lamp","pos":[0,-0.12,0],"scale":[3.27,3.27,3.27],"radius":0.006},
+   {"shape":"torus","mat":"brass","scale":[2.91,2.91,2.91],"radius":0.008},
+   {"shape":"torus","mat":"aqua","scale":[2.1,2.1,2.1],"radius":0.005},
+   {"shape":"box","mat":"steel","array":{"count":48,"turn":[0,7.5,0]},"pos":[0,0.004,1.24],"scale":[0.024,0.014,0.18]},
+   {"shape":"cylinder","pos":[0,0.02,0.73],"scale":[0.34,0.12,0.34],"mat":"graphite","array":{"count":4,"turn":[0,90,0]}}
+  ]},
+  {"id":"Aurora","shape":"group",
+   "keys":[{"t":1.9,"pos":[0,0,0]},{"t":3.6,"pos":[0,0.83,0],"rot":[0,14,0]},{"t":6,"pos":[0,8.12,0],"rot":[0,51,-8]}],
+   "children":[
+    {"shape":"lathe","mat":"hull","profile":[[0,0.37],[0.31,0.37],[0.36,0.53],[0.435,0.79],[0.492,1.08],[0.512,1.4],[0.507,1.67],[0.475,1.94],[0.413,2.18],[0,2.18]]},
+    {"shape":"lathe","mat":"paint","profile":[[0,2.18],[0.415,2.18],[0.371,2.32],[0.306,2.46],[0.226,2.60],[0.137,2.72],[0.045,2.805],[0,2.82]]},
+    {"shape":"torus","mat":"brass","pos":[0,2.18,0],"scale":[0.821,0.821,0.821],"radius":0.022},
+    {"shape":"cylinder","mat":"brass","pos":[0,2.845,0],"scale":[0.028,0.19,0.028]},
+    {"shape":"sphere","mat":"lamp","pos":[0,2.966,0],"scale":[0.095,0.095,0.095]},
+    {"shape":"lathe","mat":"paint","profile":[[0.47,0.95],[0.499,1.1],[0.506,1.19]]},
+    {"shape":"torus","mat":"brass","pos":[0,1.208,0],"scale":[1.01,1.01,1.01],"radius":0.011},
+    {"shape":"lathe","mat":"steel","profile":[[0.196,0.19],[0.25,0.19],[0.215,0.335],[0.301,0.405]]},
+    {"shape":"torus","mat":"brass","pos":[0,0.401,0],"scale":[0.62,0.62,0.62],"radius":0.046},
+    {"shape":"obj","file":"fin.obj","array":{"count":4,"turn":[0,90,0]},"mat":"paint"},
+    {"shape":"tube","path":[[0.408,0.925,0],[0.57,0.807,0],[0.786,0.218,0]],"radius":0.023,"mat":"brass","array":{"count":4,"turn":[0,90,0]}},
+    {"shape":"sphere","pos":[0.696,0.076,0],"mat":"steel","scale":[0.19,0.126,0.19],"array":{"count":4,"turn":[0,90,0]}},
+    {"shape":"group","pos":[0,1.662,0.479],"rot":[90,0,0],"children":[
+     {"shape":"cylinder","mat":"graphite","scale":[0.572,0.113,0.572]},
+     {"shape":"torus","mat":"brass","pos":[0,0.061,0],"scale":[0.471,0.471,0.471],"radius":0.108},
+     {"shape":"sphere","mat":"port","pos":[0,0.056,0],"scale":[0.393,0.181,0.393]},
+     {"shape":"sphere","mat":"steel","pos":[0,0.105,0.242],"scale":[0.035,0.029,0.035],"array":{"count":12,"turn":[0,30,0]}}
+    ]},
+    {"shape":"sphere","pos":[0,0.901,0.461],"scale":[0.027,0.027,0.027],"mat":"brass","array":{"count":28,"turn":[0,12.857142857,0]}},
+    {"shape":"cone","id":"flame","rot":[180,0,0],"mat":"jet","pos":[0,0.204,0],"scale":[0.25,0.01,0.25],
+     "keys":[{"t":1.92,"scale":[0.25,0.01,0.25]},{"t":2.28,"pos":[0,0.018,0],"scale":[0.33,0.4,0.33]},{"t":3.7,"pos":[0,-0.33,0],"scale":[0.37,1.13,0.37]},{"t":6,"pos":[0,-0.42,0],"scale":[0.39,1.31,0.39]}]}
+   ]}
+ ]
+}

@@ -1,0 +1,18 @@
+ORBIT FORGE  /  WINDOWS x64
+
+Extract this entire folder. Open PowerShell inside it. Run one line at a time.
+
+.\orbitforge.exe catalog
+.\orbitforge.exe render examples\hello.json -at 1.04 -size 640x360 -o out\preview.png
+.\orbitforge.exe model examples\hello.json -o out\animation.glb
+.\orbitforge.exe render examples\hello.json -aa 2 -o out\movie.mp4
+
+Results appear in the out folder. Use a new name when rendering a second version.
+The final command can take several minutes. Windows Media Foundation handles video.
+For local Claude use, open this extracted folder in a session with command access.
+
+Try asking Claude to turn examples/robot.json into a four-second vertical animation.
+Ask it to inspect a small preview before the final render and give you the GLB too.
+
+Read SCENE.md for the format and CLAUDE.md for the compact assistant workflow.
+Source, samples and build instructions are at https://github.com/Abhishek8399/3D-Rendering-Engine
