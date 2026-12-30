@@ -1,0 +1,76 @@
+{
+ "version": 2, "title": "पहली बारिश · First Rain", "width":1280,"height":720,"fps":24,"detail":24,
+ "cast":{
+   "meera":{"style":"bun","skin":"#cb8054","shirt":"#c94933","trousers":"#223358","voice":"hf_alpha","language":"hi"},
+   "arun":{"style":"crop","skin":"#a35c3d","shirt":"#137e84","trousers":"#282942","voice":"hm_omega","language":"hi"}
+ },
+ "sets":{
+   "lane":{
+     "sky":{"top":"#5794c7","bottom":"#f9dec2","haze":0.009,"key":{"dir":[-3,4,5],"power":1.8,"color":"#ffe2bc"}},
+     "objects":[
+       {"shape":"box","mat":"#809659","pos":[0,-0.16,0],"scale":[180,0.3,150]},
+       {"shape":"house","pos":[0,0,-3.1]},
+       {"shape":"house","mat":"#629691","pos":[-7,0,-4.5]},
+       {"shape":"house","mat":"#c88e7b","pos":[7.6,0,-3.6]},
+       {"shape":"tree","pos":[3.46,0,-1.98]},
+       {"shape":"tree","pos":[-3.7,0,-1.47]},
+       {"shape":"tree","pos":[-14,0,-7],"array":{"count":12,"step":[2.7,0,0]}},
+       {"shape":"road","rot":[0,90,0],"pos":[-12,0,5.92],"array":{"count":3,"step":[12,0,0]}},
+       {"shape":"box","pos":[0,0.018,-0.08],"scale":[1.44,0.036,1.45],"mat":"#b8aa9c"}
+     ]
+   },
+   "room":{
+    "sky":{"top":"#5a819b","bottom":"#ffedd2","key":{"dir":[-4,5,4],"power":1.54,"color":"#ffe1b6"}},
+    "objects":[
+     {"shape":"box","pos":[0,-0.069,0],"scale":[14,0.114,10],"mat":"#b27c56"},
+     {"shape":"box","pos":[0,1.8,-1.64],"scale":[14,3.6,0.1],"mat":"#e4b680"},
+     {"shape":"box","pos":[0,0.096,-1.56],"scale":[14,0.192,0.07],"mat":"#77472d"},
+     {"shape":"box","pos":[0,0.135,-1.508],"scale":[14,0.033,0.055],"mat":"#c18e5b"},
+     {"shape":"box","pos":[-0.25,0,0.45],"scale":[4.12,0.024,2.37],"mat":"#a44934","bevel":0.04},
+     {"shape":"box","pos":[-0.25,0.013,0.45],"scale":[3.97,0.002,2.23],"mat":"#e59d55"},
+     {"shape":"box","pos":[-0.25,0.015,0.45],"scale":[3.875,0.002,2.146],"mat":"#9e403a"},
+     {"shape":"box","pos":[-0.25,0.017,0.45],"scale":[3.76,0.002,2.04],"mat":"#c66441"},
+     {"shape":"box","pos":[-0.12,1.71,-1.536],"scale":[1.77,1.114,0.073],"mat":"#7e4b30","bevel":0.035},
+     {"shape":"box","pos":[-0.12,1.71,-1.488],"scale":[1.634,0.992,0.021],"mat":"porcelain"},
+     {"shape":"box","pos":[-0.12,1.71,-1.468],"scale":[1.478,0.849,0.02],"mat":"#468d9c"},
+     {"shape":"sphere","pos":[0.26,1.85,-1.452],"scale":[0.295,0.295,0.02],"mat":"#ffcf6b"},
+     {"shape":"sphere","pos":[-0.367,1.52,-1.438],"scale":[0.951,0.4,0.028],"mat":"#22675f"},
+     {"shape":"sphere","pos":[0.105,1.439,-1.426],"scale":[0.99,0.287,0.023],"mat":"#ef9952"},
+     {"shape":"box","pos":[-2.33,1.766,-1.552],"scale":[1.51,2.09,0.046],"mat":"#784935"},
+     {"shape":"box","pos":[-2.33,1.766,-1.503],"scale":[1.37,1.97,0.035],"mat":"#8ccbd7"},
+     {"shape":"box","pos":[-2.33,1.766,-1.461],"scale":[0.054,1.975,0.09],"mat":"porcelain"},
+     {"shape":"box","pos":[-2.33,1.766,-1.461],"scale":[1.37,0.054,0.09],"mat":"porcelain"},
+     {"shape":"box","pos":[-2.33,0.71,-1.42],"scale":[1.636,0.116,0.31],"mat":"porcelain"},
+     {"id":"bench","shape":"sofa","pos":[0,0.018,0]},
+     {"shape":"chair","pos":[-1.56,0.018,0.35],"rot":[0,40,0]},
+     {"shape":"lamp","pos":[1.18,0.018,-0.27]},
+     {"shape":"table","pos":[1.969,0.018,0.28]},
+     {"shape":"cup","pos":[1.697,0.708,0.337]},
+     {"shape":"box","mat":"#204950","pos":[2.12,0.752,0.27],"scale":[0.297,0.088,0.4],"rot":[0,-13,0]},
+     {"shape":"box","mat":"#dd9b4c","pos":[2.12,0.831,0.27],"scale":[0.306,0.069,0.414],"rot":[0,9,0]}
+    ]
+   }
+ },
+ "shots":[
+  {"id":"street","beat":"The last bus is gone. Someone is waiting at the house.","set":"lane","seconds":2.5,
+   "camera":{"pos":[4.3,3.11,12.87],"target":[0,1.65,-0.46],"fov":31,"keys":[{"t":2.5,"pos":[2.69,2.76,11.21],"target":[0,1.54,-0.78]}]},
+   "objects":[{"shape":"car","mat":"#de4929","pos":[-7,0,4.33],"rot":[0,90,0],"keys":[{"t":2.5,"pos":[7,0,4.33],"ease":"linear"}]}],
+   "effects":[{"kind":"swoosh","at":0.8,"pan":-0.25,"gain":0.14}]},
+  {"id":"arrival","beat":"Arun runs to the gate.","set":"lane","seconds":2,
+   "camera":{"pos":[1.33,1.41,4.74],"target":[0,0.93,-0.65],"fov":33,"keys":[{"t":2,"target":[0,0.94,0.42],"pos":[1.62,1.34,4.44]}]},
+   "people":[{"id":"arun","pos":[0,0.036,-0.31],"action":"run","face":"excited","travel":0.72,"until":1.17,"cues":[{"t":1.2,"action":"wave"}]}],
+   "effects":[{"at":0.29,"kind":"step"},{"at":0.61,"kind":"step"},{"at":0.94,"kind":"step"}]},
+  {"id":"sit","beat":"Meera settles on the sofa and asks a question.","set":"room",
+   "camera":{"pos":[1.44,1.41,4.36],"target":[0,0.97,0],"fov":30,"keys":[{"t":3.2,"pos":[1.12,1.3,4.12],"target":[0,0.88,0.02]}]},
+   "people":[{"id":"meera","seat":"bench","action":"stand","face":"curious","cues":[{"t":0.34,"action":"sit"},{"t":1.35,"face":"warm"}],"look":[-0.31,1.4,2.8]}],
+   "dialogue":[{"at":1.15,"speaker":"meera","emotion":"warm","text":"बारिश की खुशबू आ रही है?"}],
+   "effects":[{"kind":"seat","at":1.05,"gain":0.18}]},
+  {"id":"reply","beat":"Arun spots the first drops and replies.","set":"room",
+   "camera":{"pos":[0.14,1.58,2.57],"target":[-0.866,1.47,0.656],"fov":25,"keys":[{"t":4,"pos":[0.04,1.55,2.42]}]},
+   "people":[{"id":"arun","pos":[-0.866,0.018,0.656],"rot":[0,27,0],"action":"nod","face":"happy","look":[0.32,1.36,2.31]}],
+   "dialogue":[{"at":0.25,"speaker":"arun","emotion":"excited","text":"हाँ! चलो, कागज़ की नाव बनाते हैं।"}]},
+  {"id":"smile","beat":"A quiet promise.","set":"room","camera":{"pos":[-0.63,1.34,1.74],"target":[0,1.235,0],"fov":25},
+   "people":[{"id":"meera","seat":"bench","action":"sit","face":"happy","look":[-0.84,1.44,1.78]}],
+   "dialogue":[{"at":0.17,"speaker":"meera","language":"en","emotion":"warm","text":"Just like old times.","pause":0.36}]}
+ ]
+}

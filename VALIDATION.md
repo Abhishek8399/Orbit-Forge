@@ -1,3 +1,16 @@
+# Orbit Forge Studio 2.0 preview verification
+
+Test machine — Windows x64, Intel Core i7-1265U, Iris Xe Graphics, 12 logical processors. Local timings describe this machine and these inputs only.
+
+- Go 1.22.0 ran 22 tests via `go test -count=1 -cover -v ./...` with 70.2% statement coverage. `go vet ./...` passed. The Windows tests include H.264 and AAC output. The non-Windows core was cross-compiled for Linux amd64. No Linux runtime or macOS checks were performed.
+- **First Rain** rendered five shots, 358 frames at 1280 × 720 and 24 fps, three subtitle cues and stereo 48 kHz AAC. The first full render took 65.18 seconds. A second pass took 16.35 seconds using all 358 cached frames. Independent decoding yielded matching video and audio hashes. The encoded containers have different metadata.
+- **Long-form test** decoded 14,400 frames at 320 × 180 and 24 fps. The ten-minute timeline repeats a five-shot fixture 40 times and has 28,800,000 audio samples per channel before AAC padding. Rendering took 149.1 seconds with 14,040 reused frames. This measures timeline stability and cache reuse. It cannot predict the cost of 10 minutes of unique HD animation.
+- **Portrait** rendered 101 frames at 720 × 1280 and 24 fps with Hindi speech. A separate test synthesized all 12 selected voice styles into a 31.4-second audition. The score sheet is blank. Sound quality and pronunciation require human listening.
+- **Edge** checks covered editing, undo, saving, browser capture, model imports, camera and expression controls, and layouts from 390 to 1440 pixels wide. `checks/release.cjs` opened the standalone six-clip file, exercised playback, expression undo and source selection with zero HTTP requests and zero uncaught page errors.
+- **Claude extension** passed manifest validation using MCPB 2.1.2. On the extracted unsigned package, `checks/bridge.cjs` ran the MCP handshake, opened a sandboxed editor in a simulated host, loaded five shots, applied four edits and generated a new native GPU preview. No signed-in Claude client was available for installation or host-specific testing.
+
+The browser tests used Playwright with Edge. The independent media checks used a separate FFmpeg decoder for quality assurance. Neither tool is needed to use the packaged editor or renderer.
+
 # Orbit Forge 1.0 verification
 
 The Windows x64 CLI was built from Go source using Go 1.22.0, with cgo off and build paths trimmed. The build used the Go standard library and Windows Media Foundation. The MP4 decoder and GLB validator mentioned below were separate test tools. The portable program does not require either of them.

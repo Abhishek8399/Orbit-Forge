@@ -6,3 +6,10 @@
 *.mp4 binary
 *.glb binary
 *.png binary
+*.wav binary
+*.js text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.py text eol=lf
+editor/model.bundle.js linguist-generated=true
+studio/licenses/* -text

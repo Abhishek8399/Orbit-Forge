@@ -1,5 +1,9 @@
 # Local 3D production
 
+For a reel or multi-shot film, read [STUDIO.md](STUDIO.md) and only the relevant example. In a compatible interactive host use `open_editor`, keep the returned session, then queue one reversible `orbit_edit` at a time. Use zero-based shot indices. A queued edit is pending until the user sees it in Activity. Frame sharing is a user action. Never claim you saw an unshared image, judged audio or installed a connector.
+
+For local film generation, turn the plot into named locations, recurring cast and short shots in a new version 2 film JSON. Run `doctor`, `film check`, then `film board` and `film preview`. Review subjects, feet, seating, shot continuity, dialogue, pronunciation and color. Keep the full preview revision for `film render -approve`. Get the user's approval before a long final render. Use `film resume` to reuse cached frames. Do not generate one prompt per frame. For a realistic actor import a licensed self-contained GLB in the editor. The native procedural people are stylized.
+
 Use the Orbit Forge CLI for 3D scenes, models and animation in this folder. Work in a new project file and output directory. Preserve user source and earlier takes. Do not read or regenerate renderer code for normal creative requests.
 
 1. The portable executable is ./orbitforge.exe. In a source checkout use ./bin/orbitforge.exe or ./bin/orbitforge. Build from source only if needed. Use catalog to see supported shapes, actions and expressions.

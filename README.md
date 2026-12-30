@@ -2,13 +2,19 @@
 
 **Write a scene once. Render images, animation and editable 3D models on your computer.**
 
-Orbit Forge is a headless CPU ray tracer and scene compiler written in Go. The Windows edition is a single executable. Build an original model from primitives, turned profiles, swept tubes and imported meshes. Pose parts hierarchically, animate a camera or direct the built-in robot. Use the same scene to produce a transparent image, a movie and a reusable animated model.
+The **2.0 preview** adds an interactive video and 3D editor, an MCP Apps connector, a multi-shot film compiler, local Hindi and English speech, a GPU rasterizer and native stereo MP4 delivery. The original Go CPU renderer and scene commands still work. The optional Windows studio pack supplies offline speech and GPU support.
+
+![Orbit Forge Cut Room showing a detailed 3D portrait, six shots, controls and a sound waveform](gallery/cut-room.png)
+
+**Start with [the Studio guide](STUDIO.md).** Watch [the Hindi portrait](gallery/portrait.mp4) or [First Rain](gallery/first-rain.mp4). The [five-shot source project](films/home.json) demonstrates set reuse, standing, sitting, camera changes, dialogue and sound effects.
+
+## Original single-scene renderer
 
 ![Tavi, a small amber robot waving at a ringed planet](gallery/tavi.png)
 
 [Windows x64 portable build](downloads/orbitforge-windows-x64.zip) · [SHA-256](downloads/SHA256SUMS) · [Watch the robot](gallery/hello.mp4) · [Animated GLB](gallery/hello.glb) · [Vertical rocket launch](gallery/launch-short.mp4)
 
-## Start on Windows
+## Start on Windows with the version 1 download
 
 Extract the portable ZIP to a writable folder. Open PowerShell in that folder. No administrator rights, paid service, graphics driver setup or package manager is required to run the portable build. The downloadable executable is unsigned. Verify its archive against the checksum or build it yourself from source.
 
@@ -65,13 +71,13 @@ For a new custom prop, ask for a small scene using [the scene format](SCENE.md).
 
 Repeat the render command after interruption. Matching frames are checked and reused. The scene, local OBJ inputs, renderer executable and render settings identify a take. A worker-count change is safe. For a new scene or quality setting choose another directory. A modified frame stops reuse. Move that PNG and its matching receipt aside together to regenerate it. Use one writer per output directory and keep source assets stable during a render. Only the frame-directory workflow resumes. Direct MP4 writes restart from the beginning.
 
-## Performance and scope
+## Single-scene performance and scope
 
 - The renderer uses a two-level bounding volume hierarchy. Mesh acceleration data is shared while instance transforms change. Primary, visibility and reflection rays run on CPU workers. Contact shading is screen-space. The key light casts shadows and the fill and rim are analytic studio lights.
-- Preview with `-aa 1 -bounces 0 -ao=false`. Final stills often benefit from `-aa 3` or `-aa 4`. Doubling both dimensions quadruples pixel work. Doubling the AA value also quadruples primary samples. Use `-workers 4` to leave CPU capacity for other tasks. GPU acceleration is outside this build.
+- Preview with `-aa 1 -bounces 0 -ao=false`. Final stills often benefit from `-aa 3` or `-aa 4`. Doubling both dimensions quadruples pixel work. Doubling the AA value also quadruples primary samples. Use `-workers 4` to leave CPU capacity for other tasks. Use the separate `gpu` or `film` commands for OpenGL.
 - For very large images, allow about 60 bytes per pixel for contact shading plus geometry and encoder buffers. Switch off AO to lower memory use. Test the target video dimensions and frame rate with a short segment first. The installed encoder decides which combinations it supports.
 - Windows x64 uses [Microsoft Media Foundation](https://learn.microsoft.com/en-us/windows/win32/medfound/tutorial--using-the-sink-writer-to-encode-video) for silent H.264 MP4. Systems without the media components can still export models, PNGs and frame sequences. Other platforms can compile the portable core.
-- GLB output uses [glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) with rigid transform animation, hierarchy, camera pose and PBR material factors. A viewer supplies its own lighting. The procedural sky, reflections, contact shading, motion blur and changing field of view are native render effects. OBJ input provides geometry and normals. Texture maps, skeletal skinning, fluid physics and audio mixing are outside this release.
+- GLB output uses [glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) with rigid transform animation, hierarchy, camera pose and PBR material factors. A viewer supplies its own lighting. The procedural sky, reflections, contact shading, motion blur and changing field of view are native render effects. OBJ input provides geometry and normals. The editor additionally plays textured and skinned GLBs. The film workflow handles audio.
 
 ## Build and verify from source
 

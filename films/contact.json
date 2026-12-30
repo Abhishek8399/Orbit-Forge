@@ -1,0 +1,12 @@
+{
+  "width": 960, "height": 540, "detail": 24, "seconds": 5,
+  "camera":{"pos":[1.8,1.52,4.28],"target":[0,0.97,0],"fov":31},
+  "sky":{"top":"#53798f","bottom":"#fbecd5","key":{"dir":[-3,5,4],"color":"#ffe3bd","power":1.6}},
+  "objects":[
+    {"shape":"box","pos":[0,-0.06,0],"scale":[12,0.12,10],"mat":"#cc935f"},
+    {"shape":"box","pos":[0,1.85,-2],"scale":[12,3.7,0.1],"mat":"#e1b681"},
+    {"id":"bench","shape":"sofa"},
+    {"id":"meera","shape":"person","seat":"bench","action":"stand","face":"curious","person":{"style":"bun","shirt":"#c14633","skin":"#d88c5e"},"cues":[{"t":0.5,"action":"sit","face":"happy"},{"t":3.4,"action":"stand"}]},
+    {"shape":"lamp","pos":[1.16,0,-0.27]}
+  ]
+}

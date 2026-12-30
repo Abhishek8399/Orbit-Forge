@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10141e">
+<title>Orbit Forge · Cut room</title>
+<style>/* ORBIT_STYLE */</style>
+</head>
+<body>
+<a href="#monitor" class="skip">Skip to preview</a>
+<header>
+ <div class="brand"><svg viewBox="0 0 36 36" width="34" height="34" fill="none" aria-hidden="true"><circle cx="18" cy="18" r="11.4" stroke="currentColor" stroke-width="2.5"/><ellipse rx="18" ry="5.2" cx="18" cy="18" transform="rotate(-38 18 18)" stroke="currentColor" stroke-width="1.9"/><circle cx="27.5" cy="10" r="3" fill="currentColor"/></svg>Orbit Forge</div>
+ <div class="project"><h1 id="project">New edit</h1><span id="state">Local project</span></div>
+ <div class="actions">
+ <button id="undo" title="Undo (Ctrl Z)" aria-label="Undo" data-icon="undo" disabled></button>
+ <button id="redo" title="Redo (Ctrl Y)" aria-label="Redo" data-icon="redo" disabled></button>
+ <button id="save" data-icon="save">Save edit</button>
+ <button id="review" data-icon="check">Review</button>
+ <button class="primary" id="export" data-icon="export">Export</button>
+ </div>
+</header>
+<main id="work">
+ <section class="media">
+ <div class="bar"><h2>Media</h2><button id="add" data-icon="plus">Import</button></div>
+ <input id="files" type="file" multiple hidden accept="video/*,audio/*,image/*,.json,.glb">
+ <div id="items"></div>
+ <div class="footnote" id="info">Drop video, audio, images or a project here.</div>
+ </section>
+ <section class="studio" id="monitor" tabindex="-1">
+  <div class="bar"><span id="viewLabel">Program</span><div class="actions">
+   <select aria-label="Canvas aspect ratio" id="format"><option value="16:9">16:9 · Wide</option><option value="9:16">9:16 · Reel</option><option value="1:1">1:1 · Square</option><option value="4:5">4:5 · Portrait</option></select>
+   <button id="guide" data-icon="frame" aria-pressed="false" title="Toggle safe area" aria-label="Toggle safe area"></button>
+   <button id="still" data-icon="camera" title="Save current frame as PNG" aria-label="Save frame"></button>
+  </div></div>
+  <div id="stage"><div id="picture"><canvas width="1280" height="720" aria-label="Program preview"></canvas><div id="safe" hidden></div></div>
+   <button id="empty" class="primary">Import your first clip</button>
+  </div>
+  <div class="transport">
+   <output id="now">00:00.00</output>
+   <div class="actions">
+    <button id="back" data-icon="prev" title="Previous frame" aria-label="Previous frame"></button>
+    <button class="play" id="play" title="Play or pause (Space)" aria-label="Play" data-icon="play"></button>
+    <button id="forward" data-icon="next" title="Next frame" aria-label="Next frame"></button>
+   </div>
+   <output id="length">00:00.00</output>
+  </div>
+ </section>
+ <aside><div class="bar"><h2 id="selected">Inspector</h2><span id="index"></span></div>
+  <nav id="tabs" aria-label="Clip tools"></nav><div id="fields"></div>
+ </aside>
+</main>
+<section class="timeline" aria-label="Timeline">
+ <div class="bar"><div class="actions">
+  <button id="split" data-icon="cut" title="Split at playhead (S)">Split</button>
+  <button id="trimL" title="Trim before playhead (I)">Trim in</button>
+  <button id="trimR" title="Trim after playhead (O)">Trim out</button>
+  <button id="earlier" data-icon="left" aria-label="Move clip earlier" title="Move earlier"></button>
+  <button id="later" data-icon="right" aria-label="Move clip later" title="Move later"></button>
+  <button id="remove" data-icon="trash" aria-label="Remove selected clip" title="Remove clip"></button>
+ </div><div class="actions zoom"><span id="rate">24 fps</span><label>Zoom<input id="zoom" type="range" min="1" max="8" step=".25" value="1"></label></div></div>
+ <div id="tracks">
+  <div class="labels"><div id="count">0 clips</div><div data-icon="video">Picture</div><div data-icon="text">Titles</div><div data-icon="audio">Sound</div></div>
+  <div id="scroller"><div id="sequence">
+   <div id="ticks"></div><div id="strip"></div><div id="titles"></div><div id="audioTrack"></div>
+   <div id="needle"></div>
+   <input id="scrub" type="range" min="0" max="1" step=".001" value="0" aria-label="Playhead">
+  </div></div>
+ </div>
+</section>
+<footer><span id="notice" role="status" aria-live="polite">Ready</span><span id="connection">On this device</span></footer>
+<dialog id="window" aria-labelledby="dialogTitle">
+ <div class="bar"><h2 id="dialogTitle"></h2><button id="close" aria-label="Close" data-icon="close"></button></div>
+ <div id="sheet"></div>
+</dialog>
+<script>/* ORBIT_BOOT */</script>
+<script>/* ORBIT_SCRIPT */</script>
+</body>
+</html>

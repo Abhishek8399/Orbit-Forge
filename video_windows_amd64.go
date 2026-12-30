@@ -91,6 +91,7 @@ type mp4Writer struct {
 	api                       *mediaAPI
 	sink                      *comObject
 	stream                    uint32
+	audio                     uint32
 	width, height, fps, frame int
 }
 
@@ -133,8 +134,14 @@ func (v *mp4Writer) configure(output bool) error {
 	}
 	return v.sink.method(4, "SetInputMediaType", uintptr(v.stream), uintptr(unsafe.Pointer(m)), 0)
 }
-func init() { openMovie = nativeMovie }
+func init() {
+	openMovie = nativeMovie
+	openSoundMovie = func(path string, w, h, fps int) (soundSink, error) { return newMP4(path, w, h, fps, true) }
+}
 func nativeMovie(path string, w, h, fps int) (movieSink, error) {
+	return newMP4(path, w, h, fps, false)
+}
+func newMP4(path string, w, h, fps int, sound bool) (*mp4Writer, error) {
 	api, e := media()
 	if e != nil {
 		return nil, e
@@ -165,6 +172,12 @@ func nativeMovie(path string, w, h, fps int) (movieSink, error) {
 	if e == nil {
 		e = v.configure(false)
 	}
+	if e == nil && sound {
+		e = v.configureSound(true)
+	}
+	if e == nil && sound {
+		e = v.configureSound(false)
+	}
 	if e == nil {
 		e = v.sink.method(5, "BeginWriting")
 	}
@@ -182,8 +195,22 @@ func (v *mp4Writer) shutdown() {
 }
 func (v *mp4Writer) Close() error { defer v.shutdown(); return v.sink.method(11, "Finalize") }
 func (v *mp4Writer) Write(img *image.RGBA) error {
+	start := v.frame * 10000000 / v.fps
+	end := (v.frame + 1) * 10000000 / v.fps
+	err := v.sample(v.stream, v.width*v.height*3/2, start, end, func(b []byte) { nv12(b, img) })
+	if err == nil {
+		v.frame++
+	}
+	return err
+}
+func (v *mp4Writer) WritePCM(pcm []byte, first int) error {
+	if len(pcm) == 0 || len(pcm)%4 != 0 || first < 0 {
+		return fmt.Errorf("expected interleaved stereo PCM and a nonnegative sample position")
+	}
+	return v.sample(v.audio, len(pcm), first*10000000/sampleRate, (first+len(pcm)/4)*10000000/sampleRate, func(b []byte) { copy(b, pcm) })
+}
+func (v *mp4Writer) sample(stream uint32, length, start, end int, fill func([]byte)) error {
 	var buf, sample *comObject
-	length := v.width * v.height * 3 / 2
 	if err := call(v.api.newBuffer, uintptr(length), uintptr(unsafe.Pointer(&buf))); err != nil {
 		return err
 	}
@@ -192,7 +219,7 @@ func (v *mp4Writer) Write(img *image.RGBA) error {
 	if e := buf.method(3, "Lock", uintptr(unsafe.Pointer(&data)), 0, 0); e != nil {
 		return e
 	}
-	nv12(unsafe.Slice(data, length), img)
+	fill(unsafe.Slice(data, length))
 	if e := buf.method(4, "Unlock"); e != nil {
 		return e
 	}
@@ -206,19 +233,13 @@ func (v *mp4Writer) Write(img *image.RGBA) error {
 	if e := sample.method(42, "AddBuffer", uintptr(unsafe.Pointer(buf))); e != nil {
 		return e
 	}
-	start := v.frame * 10000000 / v.fps
-	end := (v.frame + 1) * 10000000 / v.fps
 	if e := sample.method(36, "SetSampleTime", uintptr(start)); e != nil {
 		return e
 	}
 	if e := sample.method(38, "SetSampleDuration", uintptr(end-start)); e != nil {
 		return e
 	}
-	if e := v.sink.method(6, "WriteSample", uintptr(v.stream), uintptr(unsafe.Pointer(sample))); e != nil {
-		return e
-	}
-	v.frame++
-	return nil
+	return v.sink.method(6, "WriteSample", uintptr(stream), uintptr(unsafe.Pointer(sample)))
 }
 
 // Convert four adjacent sRGB pixels to four studio-range luminances and

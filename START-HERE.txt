@@ -1,5 +1,22 @@
 ORBIT FORGE  /  WINDOWS x64
 
+Studio preview
+
+Open Orbit-Studio.html in Edge or Chrome. Press Play for the Hindi portrait.
+Choose a shot in Media. Drag the time ruler. Press S to split and Ctrl+Z to undo.
+Use 3D for model lighting and motion, Acting for the film script, and Review before Export.
+Import your own GLB, photos or recordings. Save edit downloads a project that references
+your original media by filename. Keep those files together.
+
+For the interactive connector, install Orbit-Forge.mcpb in Claude Desktop if your
+host and policy support local extensions. Ask Claude to open the Orbit Forge editor.
+The local HTML editor also works without an account. See STUDIO.md for the details.
+
+The command-line engine lives beside its studio-pack folder. For a quick diagnosis run
+.\orbitforge.exe doctor
+
+Original renderer examples
+
 Extract this entire folder. Open PowerShell inside it. Run one line at a time.
 
 .\orbitforge.exe catalog

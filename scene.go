@@ -78,6 +78,11 @@ type Object struct {
 	Profile                            profile
 	Array                              *Array
 	Children                           []Object
+	Person                             *Actor
+	Seat, Hold                         string
+	Travel, Until                      float64
+	Look                               *V
+	speech                             []take
 }
 type Camera struct {
 	Pos, Target              *V
@@ -360,12 +365,23 @@ func (s *Studio) build(parent *node, o Object, depth int) error {
 			return q
 		})
 	}
-	if o.Shape != "robot" && (o.Action != "" || o.Face != "" || len(o.Cues) > 0) {
+	if o.Shape != "person" && (o.Person != nil || o.Seat != "" || o.Hold != "" || o.Travel != 0 || o.Until != 0 || o.Look != nil) {
+		return fmt.Errorf("%s: person attributes require a person", o.ID)
+	}
+	if o.Shape != "robot" && o.Shape != "person" && (o.Action != "" || o.Face != "" || len(o.Cues) > 0) {
 		return fmt.Errorf("%s: acting cues require a robot", o.ID)
 	}
 	var err error
 	switch o.Shape {
 	case "group":
+	case "person":
+		if err = s.human(n, o); err != nil {
+			return fmt.Errorf("%s: %w", o.ID, err)
+		}
+	case "house", "sofa", "chair", "road", "car", "tree", "cup", "table", "lamp":
+		if err = s.setPiece(n, o); err != nil {
+			return fmt.Errorf("%s: %w", o.ID, err)
+		}
 	case "robot":
 		if err = s.robot(n, o); err != nil {
 			return fmt.Errorf("%s: %w", o.ID, err)
@@ -489,6 +505,9 @@ func compile(spec Scene, dir string) (*Studio, error) {
 			return nil, fmt.Errorf("material %s: %w", k, err)
 		}
 		s.paints[k] = m
+	}
+	if err := bindSeats(s); err != nil {
+		return nil, err
 	}
 	for _, o := range s.Objects {
 		if err := s.build(s.root, o, 0); err != nil {

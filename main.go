@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-const version = "1.0.0"
+const version = "2.0.0-preview.1"
 const help = `Orbit Forge   |   Local 3D engine
 
   orbitforge check scene.json
@@ -31,6 +31,18 @@ const help = `Orbit Forge   |   Local 3D engine
   orbitforge render scene.json -o layer.png -pass cutout|mask|normal|depth
   orbitforge model scene.json -o character.glb [-static -at 1.2]
   orbitforge catalog
+  orbitforge voice list
+  orbitforge voice preview films/voice.json -o out/voice.wav
+  orbitforge doctor
+  orbitforge editor -o cut.html [-movie reel.mp4 -film film.json] [-reel]
+  orbitforge editor -o portrait.html -portrait actor.glb -voice line.wav -reel
+  orbitforge mcp    (local desktop connector over stdio)
+  orbitforge assemble FRAMES -audio voice.wav -fps 24 -o new.mp4
+  orbitforge film check|benchmark project.json
+  orbitforge film preview project.json -o out/preview.mp4
+  orbitforge film render project.json -approve REVISION -o out/master.mp4
+  orbitforge film board|audio|model project.json -o PATH
+  orbitforge gpu scene.json -o new.png [-at 1.2]
 
 Rendering: -size 1280x720 -aa 2 -bounces 1 -workers 0 -ao=true
 Use -aa 1 for previews, 2 for four samples per pixel, 3 for nine.
@@ -56,6 +68,24 @@ func run(args []string) error {
 		fmt.Print(help)
 		return nil
 	}
+	if args[0] == "assemble" {
+		return assembleCLI(args[1:])
+	}
+	if args[0] == "mcp" && len(args) == 1 {
+		return mcpCLI()
+	}
+	if args[0] == "editor" {
+		return editorCLI(args[1:])
+	}
+	if args[0] == "film" {
+		return filmCLI(args[1:])
+	}
+	if args[0] == "doctor" || args[0] == "gpu" {
+		return gpuCLI(args)
+	}
+	if args[0] == "voice" {
+		return voiceCLI(args[1:])
+	}
 	if args[0] == "encode" {
 		return encodeSequence(args[1:])
 	}
@@ -67,8 +97,10 @@ func run(args []string) error {
 	}
 	if args[0] == "catalog" {
 		return report(map[string]any{"version": version, "native_mp4": openMovie != nil, "cpu_threads": runtime.GOMAXPROCS(0),
-			"shapes":  "group sphere box cone cylinder torus lathe tube obj robot stage planet",
-			"actions": "idle wave point nod jump dance walk", "faces": "happy focused sleepy surprised sad talk",
+			"shapes":         "group sphere box cone cylinder torus lathe tube obj robot stage planet person house sofa chair road car tree cup table lamp",
+			"person_actions": "idle walk run wave point nod jump sit stand",
+			"person_faces":   "neutral happy warm excited sad afraid angry focused surprised curious",
+			"actions":        "idle wave point nod jump dance walk", "faces": "happy focused sleepy surprised sad talk",
 			"example": map[string]any{"objects": []any{map[string]string{"shape": "robot", "action": "wave"}}}})
 	}
 	if len(args) < 2 {
