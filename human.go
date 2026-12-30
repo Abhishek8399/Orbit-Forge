@@ -231,10 +231,25 @@ func (s *Studio) human(n *node, o Object) error {
 	if o.Person != nil {
 		a = *o.Person
 	}
-	if a.Style != "" && a.Style != "bun" && a.Style != "crop" && a.Style != "bob" {
-		return fmt.Errorf("hair style must be crop, bob or bun")
+	if a.Style != "" && a.Style != "bun" && a.Style != "crop" && a.Style != "bob" && a.Style != "bald" && a.Style != "curls" {
+		return fmt.Errorf("hair style must be crop, bob, curls, bald or bun")
 	}
-	colors := []string{a.Skin, a.Hair, a.Shirt, a.Trousers, "#291b30", "#f5b283", "#fff2cf", "#924636", "#e5af54"}
+	if a.HeadScale == 0 {
+		a.HeadScale = 1
+	}
+	if a.Build == 0 {
+		a.Build = 1
+	}
+	if a.HeadScale < .65 || a.HeadScale > 1.45 || a.Build < .65 || a.Build > 1.5 {
+		return fmt.Errorf("headScale and build outside supported proportions")
+	}
+	if a.Eyes == "" {
+		a.Eyes = "#59331f"
+	}
+	if a.Shoes == "" {
+		a.Shoes = "#213652"
+	}
+	colors := []string{a.Skin, a.Hair, a.Shirt, a.Trousers, "#291b30", "#f5b283", "#fff2cf", "#924636", "#e5af54", a.Eyes, a.Shoes, "#e38174"}
 	fallback := []string{"#b96d45", "#2b2032", "#178b88", "#263957"}
 	for i, v := range colors {
 		if v == "" {
@@ -261,14 +276,14 @@ func (s *Studio) human(n *node, o Object) error {
 		p.R.Z = 1.4 * math.Sin(t*1.7)
 		return p
 	})
-	ball(chest, "jacket", 2, V{0, .244, 0}, V{.437, .61, .298})
-	ball(chest, "hem", 2, V{0, .095, 0}, V{.407, .25, .283})
+	ball(chest, "jacket", 2, V{0, .244, 0}, V{.437 * a.Build, .61, .298 * a.Build})
+	ball(chest, "hem", 2, V{0, .095, 0}, V{.407 * a.Build, .25, .283 * a.Build})
 	part(chest, "neck", "cylinder", 0, V{0, .545, 0}, V{.154, .235, .154})
 	s.part(chest, "collar", "torus", "porcelain", V{0, .492, 0}, V{.209, .25, .209}, .07)
 	for i := 0; i < 3; i++ {
-		ball(chest, "button", 8, V{0, .37 - float64(i)*.089, .141}, scalar(.027))
+		ball(chest, "button", 8, V{0, .37 - float64(i)*.089, .141 * a.Build}, scalar(.027))
 	}
-	head := chest.child("head", V{0, .7, 0}).anim(func(t float64, p Pose) Pose {
+	head := chest.child("head", V{0, .7 + .15*(a.HeadScale-1), 0}).size(scalar(a.HeadScale)).anim(func(t float64, p Pose) Pose {
 		a := performance(o, t)
 		p.R = V{1.7*math.Sin(2.5*t) + a.nod*12*math.Sin(8*t) - a.smile*3, 5 * math.Sin(1.48*t), a.smile * 4}
 		if o.Look != nil {
@@ -281,10 +296,21 @@ func (s *Studio) human(n *node, o Object) error {
 	ball(head, "face", 0, V{}, V{.436, .493, .415})
 	ball(head, "jaw", 0, V{0, -.082, .027}, V{.381, .312, .361})
 	ball(head, "nose", 0, V{0, -.036, .205}, V{.065, .062, .064})
-	ball(head, "hair", 1, V{0, .096, -.052}, V{.461, .395, .442})
-	for i := -2; i <= 2; i++ {
-		x := float64(i)
-		ball(head, "fringe", 1, V{x * .073, .177 - .018*math.Abs(x) + .012*x, .116 - .019*x*x}, V{.18, .14, .18}).rot(V{0, 0, 14*x - 20})
+	if a.Style != "bald" {
+		ball(head, "hair", 1, V{0, .096, -.052}, V{.461, .395, .442})
+		for i := -2; i <= 2; i++ {
+			x := float64(i)
+			ball(head, "fringe", 1, V{x * .073, .177 - .018*math.Abs(x) + .012*x, .116 - .019*x*x}, V{.18, .14, .18}).rot(V{0, 0, 14*x - 20})
+		}
+		if a.Style == "curls" {
+			for i := 0; i < 24; i++ {
+				u := tau * float64(i) / 24
+				ball(head, "curl", 1, V{.19 * math.Cos(u), .153 + .034*math.Cos(3*u), .156*math.Sin(u) - .025}, scalar(.104+.021*math.Sin(5*u)))
+			}
+		}
+	}
+	if a.Glasses {
+		part(head, "bridge", "box", 4, V{0, .012, .228}, V{.052, .008, .01})
 	}
 	if a.Style == "bun" {
 		ball(head, "bun", 1, V{0, .235, -.17}, scalar(.262))
@@ -304,7 +330,12 @@ func (s *Studio) human(n *node, o Object) error {
 			return p
 		})
 		ball(eye, "sclera", 6, V{}, V{.099, .113, .047})
-		ball(eye, "iris", 4, V{-side * .006, 0, .021}, V{.061, .083, .024})
+		ball(eye, "iris", 9, V{-side * .006, 0, .019}, V{.073, .09, .023})
+		ball(eye, "pupil", 4, V{-side * .006, .001, .029}, V{.045, .059, .011})
+		ball(eye, "glint", 6, V{.009, -.011, .035}, scalar(.006))
+		if a.Glasses {
+			s.part(head, "rim", "torus", "graphite", V{side * .089, .008, .208}, V{.158, .15, .151}, .026).rot(V{90, side * 15, 0})
+		}
 		ball(eye, "catchlight", 6, V{-.014, .019, .035}, scalar(.016))
 		ball(head, "eyebrow", 1, V{side * .092, .089, .176}, V{.11, .021, .028}).anim(func(t float64, p Pose) Pose {
 			a := performance(o, t)
@@ -315,14 +346,29 @@ func (s *Studio) human(n *node, o Object) error {
 		ball(head, "cheek", 7, V{side * .14, -.063, .147}, V{.06, .018, .012}).rot(V{0, side * 38, 0})
 	}
 	mouth := head.child("mouth", V{0, -.106, .205})
-	ball(mouth, "lips", 4, V{}, V{.095, .014, .017}).anim(func(t float64, p Pose) Pose {
+	voice := func(t float64) float64 {
 		v := 0.
 		for _, line := range o.speech {
 			v = max(v, line.mouth(t))
 		}
+		return v
+	}
+	ball(mouth, "teeth", 6, V{0, .001, .008}, V{.06, .005, .004}).anim(func(t float64, p Pose) Pose {
+		v := voice(t)
+		p.S.X = .001 + .056*v
+		p.S.Y = .001 + .008*v
+		p.P.Z = .005 + .005*v
+		return p
+	})
+	ball(mouth, "lower lip", 11, V{0, -.009, .004}, V{.064, .011, .009}).anim(func(t float64, p Pose) Pose {
+		p.P.Y -= .031 * voice(t)
+		return p
+	})
+	ball(mouth, "lips", 4, V{}, V{.095, .014, .017}).anim(func(t float64, p Pose) Pose {
+		v := voice(t)
 		a := performance(o, t)
-		p.S.Y += .054*v + .015*a.eyes
-		p.S.X += .018*a.smile - .024*v
+		p.S.Y += .038*v + .009*a.eyes
+		p.S.X += .018*a.smile - .013*v + .011*v*math.Sin(t*18)
 		p.P.Y -= v * .013
 		return p
 	})
@@ -334,9 +380,13 @@ func (s *Studio) human(n *node, o Object) error {
 			return p
 		})
 		// The elbow, wrist and prop inherit every upstream rotation.
-		arm := chest.child("shoulder", V{side * .219, .422, 0}).anim(func(t float64, p Pose) Pose {
+		suffix := ".L"
+		if side > 0 {
+			suffix = ".R"
+		}
+		arm := chest.child("shoulder"+suffix, V{side * .219 * a.Build, .422, 0}).anim(func(t float64, p Pose) Pose {
 			a := performance(o, t)
-			p.R = V{side*bodyAt(o, t).swing*30 - 8 - a.sit*27, 0, side * 9}
+			p.R = V{side*bodyAt(o, t).swing*30 - 8 - a.sit*16, 0, side * (9 - 18*a.sit)}
 			if side > 0 {
 				p.R.Z += a.wave * 94
 				p.R.X -= a.point * 73
@@ -344,9 +394,9 @@ func (s *Studio) human(n *node, o Object) error {
 			return p
 		})
 		ball(arm, "sleeve", 2, V{0, -.119, 0}, V{.157, .363, .165})
-		elbow := arm.child("elbow", V{0, -.259, 0}).anim(func(t float64, p Pose) Pose {
+		elbow := arm.child("elbow"+suffix, V{0, -.259, 0}).anim(func(t float64, p Pose) Pose {
 			a := performance(o, t)
-			p.R.X = -13 - a.run*40 - a.sit*19
+			p.R.X = -13 - a.run*40 - a.sit*26
 			if side > 0 {
 				p.R.Z = a.wave * (67 + 19*math.Sin(10*t))
 				p.R.X *= 1 - a.wave
@@ -358,10 +408,11 @@ func (s *Studio) human(n *node, o Object) error {
 		})
 		ball(elbow, "forearm", 0, V{0, -.115, 0}, V{.114, .312, .115})
 		ball(elbow, "cuff", 2, V{0, -.025, 0}, V{.133, .165, .135})
-		hand := elbow.child("wrist", V{0, -.268, 0})
+		hand := elbow.child("wrist"+suffix, V{0, -.268, 0})
 		ball(hand, "palm", 0, V{0, -.032, 0}, V{.113, .145, .086})
 		for f := -1; f <= 2; f++ {
-			ball(hand, "finger", 0, V{float64(f)*.022 - .011, -.087, .009}, V{.029, .084, .048})
+			digit := hand.child(fmt.Sprintf("finger%d%s", f+2, suffix), V{float64(f)*.022 - .011, -.06, .009})
+			ball(digit, "finger", 0, V{0, -.024, 0}, V{.027, .077 - .006*math.Abs(float64(f)-.5), .037})
 		}
 		ball(hand, "thumb", 0, V{-side * .046, -.032, .028}, V{.041, .083, .046}).rot(V{0, 0, -side * 32})
 		if side < 0 && o.Hold == "cup" {
@@ -379,7 +430,7 @@ func (s *Studio) human(n *node, o Object) error {
 			return h, k, foot
 		}
 		for j := 0; j < 2; j++ {
-			segment := n.child([]string{"thigh", "shin"}[j], V{}).anim(func(t float64, p Pose) Pose {
+			segment := n.child([]string{"thigh", "shin"}[j]+suffix, V{}).anim(func(t float64, p Pose) Pose {
 				h, k, f := joints(t)
 				from, to := h, k
 				if j == 1 {
@@ -394,8 +445,8 @@ func (s *Studio) human(n *node, o Object) error {
 				ball(segment, "knee", 3, V{}, scalar(.155))
 			}
 		}
-		shoe := n.child("ankle", V{}).anim(func(t float64, p Pose) Pose { _, _, p.P = joints(t); return p })
-		ball(shoe, "shoe", 1, V{0, -.008, .044}, V{.178, .149, .308})
+		shoe := n.child("ankle"+suffix, V{}).anim(func(t float64, p Pose) Pose { _, _, p.P = joints(t); return p })
+		ball(shoe, "shoe", 10, V{0, -.008, .044}, V{.178, .149, .308})
 		s.part(shoe, "sole", "box", "porcelain", V{0, -.066, .047}, V{.174, .048, .298}, .25)
 	}
 	return nil

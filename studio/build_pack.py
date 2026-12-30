@@ -46,6 +46,7 @@ def build(folder, cache):
                 shutil.copy2(path, stage)
         shutil.copy2(HERE / "pack.lock.json", stage)
         shutil.copy2(HERE / "NOTICES.md", stage)
+        shutil.copytree(HERE / "voicestudio", stage / "voicestudio", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         stage.rename(folder)
     print(f"Verified {len(files)} downloads. Pack ready in {folder}")
 

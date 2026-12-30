@@ -23,7 +23,7 @@ func (s *Studio) setPiece(n *node, o Object) error {
 	s.paints[paint] = m
 	p := s.part
 	box := func(name, c string, at, v V, b float64) *node { return p(n, name, "box", c, at, v, b) }
-	for name, hex := range map[string]string{"oak": "#824830", "tile": "#b74731", "leaf": "#639851", "saffron": "#f6b23d", "pine": "#20463e", "stucco": "#ffe0a3", "pavement": "#928b87", "indigo": "#395778"} {
+	for name, hex := range map[string]string{"oak": "#824830", "tile": "#b74731", "leaf": "#639851", "saffron": "#f6b23d", "pine": "#20463e", "stucco": "#ffe0a3", "pavement": "#928b87", "indigo": "#25536a", "lagoon": "#158c93", "petal": "#fa4168", "fern": "#52af42", "sunlit": "#ffbb31", "pool": "#75d6e8"} {
 		if _, ok := s.paints[name]; !ok {
 			s.paints[name], _ = (Finish{hex, .65, 0, 0}).material()
 		}
@@ -74,6 +74,22 @@ func (s *Studio) setPiece(n *node, o Object) error {
 					box("pane", "indigo", V{x + i*.301, 1.75 + j*.3, 2.151}, V{.54, .534, .03}, .03)
 				}
 			}
+			box("window trim", "porcelain", V{x, 1.75, 2.18}, V{1.276, .043, .04}, .08)
+			box("mullion", "porcelain", V{x, 1.75, 2.18}, V{.048, 1.288, .04}, .08)
+			for _, sideTrim := range []float64{-1, 1} {
+				sx := x + sideTrim*.838
+				box("shutter", "lagoon", V{sx, 1.75, 2.117}, V{.29, 1.34, .074}, .04)
+				for r := 0; r < 8; r++ {
+					box("louver", "teal", V{sx, 1.19 + .16*float64(r), 2.165}, V{.239, .096, .029}, .06).rot(V{13, 0, 0})
+				}
+			}
+			box("planter", "tile", V{x, 1.115, 2.27}, V{1.18, .238, .24}, .08)
+			for j := -4; j <= 4; j++ {
+				k := float64(j)
+				h := 1.302 + .044*math.Cos(2*k)
+				p(n, "leaves", "sphere", "fern", V{x + k*.116, h - .056, 2.27}, V{.186, .163, .207}, 0)
+				p(n, "blossom", "sphere", []string{"petal", "sunlit", "porcelain"}[(j+4)%3], V{x + k*.116, h + .029, 2.327}, scalar(.114), 0)
+			}
 			// Roof slope rises 1.38 m over a 3.05 m run. The gable fills both ends.
 			angle := math.Atan2(1.38, 3.05) / rad
 			box("roof", "tile", V{side * 1.494, 3.84, 0}, V{3.44, .195, 4.91}, .025).rot(V{0, 0, -side * angle})
@@ -87,11 +103,19 @@ func (s *Studio) setPiece(n *node, o Object) error {
 		}
 		box("roof ridge", "oak", V{0, 4.57, 0}, V{.2, .195, 4.96}, .11)
 		box("lintel", paint, V{0, 2.774, 2}, V{1, .78, .15}, 0)
-		box("door", "oak", V{0, 1.282, 2}, V{.997, 2.2, .115}, .02)
-		for j := 0; j < 3; j++ {
-			box("panel", "tile", V{0, .59 + .65*float64(j), 2.061}, V{.685, .48, .041}, .075)
+		door := n.child("door hinge", V{-.5, 1.282, 2})
+		p(door, "door", "box", "lagoon", V{.5, 0, 0}, V{.997, 2.2, .115}, .02)
+		for _, z := range []float64{-1, 1} {
+			box("door jamb", "porcelain", V{z * .555, 1.282, 2.113}, V{.115, 2.22, .141}, .03)
 		}
-		p(n, "knob", "sphere", "brass", V{.357, 1.2, 2.12}, scalar(.103), 0)
+		box("door frame", "porcelain", V{0, 2.432, 2.118}, V{1.29, .12, .21}, .04)
+		box("canopy", "tile", V{0, 2.565, 2.34}, V{1.64, .09, .7}, .05).rot(V{11, 0, 0})
+		p(n, "round window", "cylinder", "indigo", V{0, 3.662, 2.089}, V{.461, .034, .461}, 0).rot(V{90, 0, 0})
+		p(n, "round frame", "torus", "porcelain", V{0, 3.662, 2.119}, scalar(.52), .064).rot(V{90, 0, 0})
+		for j := 0; j < 3; j++ {
+			p(door, "panel", "box", "teal", V{.5, -.692 + .65*float64(j), .061}, V{.685, .48, .041}, .075)
+		}
+		p(door, "knob", "sphere", "brass", V{.857, -.082, .12}, scalar(.103), 0)
 		box("step", "pavement", V{0, .068, 2.348}, V{1.58, .136, .55}, .06)
 		box("chimney", "oak", V{1.58, 4, -1.34}, V{.51, 1.63, .52}, .04)
 		box("cap", "tile", V{1.58, 4.837, -1.34}, V{.65, .16, .66}, .05)
@@ -138,6 +162,18 @@ func (s *Studio) setPiece(n *node, o Object) error {
 			}
 		}
 		box("grille", "rubber", V{0, .538, 1.981}, V{.721, .18, .045}, .125)
+		for i := -3; i <= 3; i++ {
+			box("chrome", "steel", V{float64(i) * .085, .538, 2.006}, V{.017, .137, .016}, .08)
+		}
+		for _, side := range []float64{-1, 1} {
+			box("bumper", "steel", V{0, .361, side * 1.963}, V{1.594, .126, .114}, .23)
+			box("sill", "steel", V{side * .886, .854, 0}, V{.026, .036, 2.842}, .05)
+			for _, z := range []float64{-.872, .289} {
+				box("handle", "steel", V{side * .902, .764, z}, V{.038, .04, .182}, .15)
+				box("door seam", "ink", V{side * .892, .628, z - .173}, V{.01, .443, .012}, 0)
+			}
+			box("running light", "lamp", V{side * .689, .528, 1.987}, V{.205, .04, .032}, .14)
+		}
 	}
 	return nil
 }

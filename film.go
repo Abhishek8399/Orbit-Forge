@@ -97,7 +97,7 @@ func validateFilm(f Film) ([]request, error) {
 		}
 		for _, l := range sh.Dialogue {
 			a, ok := f.Cast[l.Speaker]
-			if !ok || l.Speaker == "" || strings.TrimSpace(l.Text) == "" || l.At != nil && (*l.At < 0 || *l.At > 3600) || l.Pause < 0 || l.Pause > 60 || l.Gain < 0 || l.Gain > 3 || math.Abs(l.Pan) > 1 {
+			if !ok || l.Speaker == "" || strings.TrimSpace(l.Text) == "" || l.At != nil && (*l.At < 0 || *l.At > 3600) || l.Pause < 0 || l.Pause > 60 || (l.Gain != nil && (*l.Gain < 0 || *l.Gain > 3)) || math.Abs(l.Pan) > 1 {
 				return nil, fmt.Errorf("shot %s: invalid dialogue timing, speaker, text or gain for %q", sh.ID, l.Speaker)
 			}
 			if l.Wav != "" {
@@ -171,9 +171,9 @@ func compileFilm(path, cache string) (*editList, error) {
 			if l.At != nil {
 				start = int(math.Round(*l.At * sampleRate))
 			}
-			g := l.Gain
-			if g == 0 {
-				g = 1
+			g := 1.
+			if l.Gain != nil {
+				g = *l.Gain
 			}
 			a := take{start, pcm[name], g, l.Pan, l.Speaker, l.Text}
 			for _, prior := range c.tracks {
@@ -257,7 +257,49 @@ func compileFilm(path, cache string) (*editList, error) {
 	return ed, nil
 }
 
+func actorPosition(o Object, t float64) V {
+	p, _, _ := track(o.Keys, t, Pose{P: o.Pos, R: o.Rot, S: scalar(1)}, V{}, 0)
+	return p.P.add(euler(p.R.add(o.Spin.mul(t))).rotate(bodyAt(o, t).pelvis))
+}
+
 func (ed *editList) inspect(s *Studio, id string) error {
+	// Follow moving roots, including seat binding. These are actionable
+	// blocking warnings, not a physical solver. Keep large crowds bounded.
+	type cell struct{ x, y, z int }
+	flagged := map[string]bool{}
+	for i := 0; i <= min(240, int(math.Ceil(s.Seconds*12))); i++ {
+		t := s.Seconds * float64(i) / float64(max(1, min(240, int(math.Ceil(s.Seconds*12)))))
+		cells := map[cell]struct {
+			id    string
+			point V
+		}{}
+		for _, o := range s.Objects {
+			if o.Shape != "person" {
+				continue
+			}
+			p := actorPosition(o, t)
+			x, y, z := int(math.Floor(p.X/.36)), int(math.Floor(p.Y/.36)), int(math.Floor(p.Z/.36))
+			for u := x - 1; u <= x+1; u++ {
+				for v := y - 1; v <= y+1; v++ {
+					for w := z - 1; w <= z+1; w++ {
+						prev, ok := cells[cell{u, v, w}]
+						if !ok || prev.point.sub(p).length() >= .36 {
+							continue
+						}
+						pair := prev.id + " / " + o.ID
+						if !flagged[pair] && len(flagged) < 64 {
+							ed.warnings = append(ed.warnings, fmt.Sprintf("%s: %s overlap near %.3fs", id, pair, t))
+							flagged[pair] = true
+						}
+					}
+				}
+			}
+			cells[cell{x, y, z}] = struct {
+				id    string
+				point V
+			}{o.ID, p}
+		}
+	}
 	// Sample framing, not just the first key. Close-ups may intentionally crop.
 	for _, o := range s.Objects {
 		if o.Shape != "person" {
@@ -270,9 +312,7 @@ func (ed *editList) inspect(s *Studio, id string) error {
 			if e != nil {
 				return fmt.Errorf("shot %s: %w", id, e)
 			}
-			pose, _, _ := track(o.Keys, t, at(o.Pos), V{}, 0)
-			head := bodyAt(o, t).pelvis.add(V{0, .7, 0})
-			d := pose.P.add(euler(o.Rot).rotate(head)).sub(c.pos)
+			d := actorPosition(o, t).add(V{0, .7, 0}).sub(c.pos)
 			z := d.dot(c.forward)
 			if z <= .02 || math.Abs(d.dot(c.right)) > z*c.spread*float64(s.Width)/2 || math.Abs(d.dot(c.up)) > z*c.spread*float64(s.Height)/2 {
 				outside++

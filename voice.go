@@ -74,16 +74,21 @@ func readSpec(path string, dst any) error {
 
 type Actor struct {
 	Voice, Language, Skin, Hair, Shirt, Trousers, Style string
+	Eyes, Shoes                                         string
+	Glasses                                             bool
+	HeadScale, Build                                    float64
 	Pitch                                               float64
 }
 type Line struct {
 	Speaker, Text, Spoken, Language, Voice, Emotion, Wav string
+	Mastering                                            string `json:",omitempty"`
 	At                                                   *float64
-	Pace, Pitch, Pause, Gain, Pan                        float64
+	Pace, Pitch, Pause, Pan                              float64
+	Gain                                                 *float64 `json:",omitempty"`
 }
 type request struct {
-	Spoken, Voice, Language, File string
-	Pace, Pitch                   float64
+	Spoken, Voice, Language, File, Mastering string
+	Pace, Pitch                              float64
 }
 type style struct{ speed, pitch float64 }
 
@@ -121,7 +126,10 @@ func normalize(text, language string, dict map[string]string) string {
 	})
 }
 func speechRequest(a Actor, l Line, dict map[string]string) (request, error) {
-	q := request{Voice: l.Voice, Language: l.Language, Pace: l.Pace, Pitch: l.Pitch + a.Pitch}
+	if !validMastering(l.Mastering) {
+		return request{}, fmt.Errorf("choose raw, studio, warm or clear mastering")
+	}
+	q := request{Mastering: l.Mastering, Voice: l.Voice, Language: l.Language, Pace: l.Pace, Pitch: l.Pitch + a.Pitch}
 	if q.Voice == "" {
 		q.Voice = a.Voice
 	}
@@ -196,7 +204,7 @@ func batchVoice(jobs []request, dir string) (map[string]string, error) {
 		if paths[id] != "" {
 			continue
 		}
-		path := filepath.Join(dir, digest([]any{q, speechWorker, string(packLock)})+".wav")
+		path := filepath.Join(dir, digest([]any{q, speechWorker, string(packLock), voiceFilterHash})+".wav")
 		paths[id] = path
 		if _, e := os.Lstat(path); e == nil {
 			if _, e := readTake(path); e != nil {
@@ -233,6 +241,10 @@ func batchVoice(jobs []request, dir string) (map[string]string, error) {
 		if e != nil {
 			return nil, e
 		}
+		pcm, e = finishVoice(pcm, q.Mastering)
+		if e != nil {
+			return nil, e
+		}
 		q.File = ""
 		if err := saveTake(paths[digest(q)], pcm); err != nil {
 			return nil, err
@@ -241,16 +253,19 @@ func batchVoice(jobs []request, dir string) (map[string]string, error) {
 	return paths, nil
 }
 func voiceCLI(args []string) error {
+	if len(args) >= 2 && args[0] == "finish" {
+		return finishCLI(args[1:])
+	}
 	if len(args) == 1 && args[0] == "list" {
 		var keys []string
 		for k := range moods {
 			keys = append(keys, k)
 		}
 		sort.Strings(keys)
-		return report(object{"voices": voices, "delivery": keys, "languages": []string{"hi", "en"}})
+		return report(object{"mastering": []string{"raw", "studio", "warm", "clear"}, "voices": voices, "delivery": keys, "languages": []string{"hi", "en"}})
 	}
 	if len(args) < 2 || args[0] != "preview" {
-		return fmt.Errorf("use voice list or voice preview LINE.json -o new.wav")
+		return fmt.Errorf("use voice list, voice preview LINE.json -o new.wav or voice finish INPUT.wav -preset studio -o new.wav")
 	}
 	fs := flag.NewFlagSet("voice", flag.ContinueOnError)
 	out := fs.String("o", "", "new WAV")

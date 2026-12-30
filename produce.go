@@ -199,13 +199,42 @@ func (ed *editList) record(cache, out string) error {
 	if e != nil {
 		return e
 	}
-	if ed.approve(cache, ed.revision) == nil {
-		return nil
+	// Keep the previous receipt for diagnosis while allowing a new,
+	// successfully encoded preview to supersede a moved or stale take.
+	if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
+		return e
 	}
-	if _, e := os.Lstat(path); e == nil {
-		return fmt.Errorf("stale preview receipt %s, move it aside before recording a new review", path)
+	if old, e := os.ReadFile(path); e == nil {
+		if string(old) == string(data) {
+			return nil
+		}
+		backup := path + "." + digest(old) + ".previous"
+		if e := marker(backup, string(old)); e != nil && !os.IsExist(e) {
+			return e
+		}
+	} else if !os.IsNotExist(e) {
+		return e
 	}
-	return marker(path, string(data))
+	tmp, e := os.CreateTemp(filepath.Dir(path), ".preview-*")
+	if e != nil {
+		return e
+	}
+	defer os.Remove(tmp.Name())
+	_, e = tmp.Write(data)
+	if closeErr := tmp.Close(); e == nil {
+		e = closeErr
+	}
+	if e != nil {
+		return e
+	}
+	return os.Rename(tmp.Name(), path)
+}
+func (ed *editList) bindProfile(p *cameraPass) {
+	aa := p.opt.AA
+	if p.g != nil {
+		aa = 1
+	}
+	ed.revision = digest([]any{ed.revision, p.name, aa})
 }
 func (ed *editList) movie(p *cameraPass, dest, cache string, keep bool, status object) error {
 	if openSoundMovie == nil {
@@ -386,11 +415,6 @@ func filmCLI(args []string) (err error) {
 		}
 		return fmt.Errorf("unknown shot %q", *shot)
 	}
-	if mode == "render" || mode == "resume" {
-		if err = ed.approve(*cache, *approval); err != nil {
-			return err
-		}
-	}
 	w, h := ed.film.Width, ed.film.Height
 	if mode == "preview" {
 		w, h = previewSize(ed.film, 640)
@@ -402,6 +426,15 @@ func filmCLI(args []string) (err error) {
 		return e
 	}
 	defer func() { err = errors.Join(err, p.close()) }()
+	if mode == "render" || mode == "resume" || mode == "preview" {
+		ed.bindProfile(p)
+		status["revision"] = ed.revision
+		if mode != "preview" {
+			if err = ed.approve(*cache, *approval); err != nil {
+				return fmt.Errorf("preview with the same renderer and sampling settings: %w", err)
+			}
+		}
+	}
 	status["renderer"] = p.name
 	status["width"] = w
 	status["height"] = h

@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-const version = "2.0.0-preview.2"
+const version = "2.0.0-preview.3"
 const help = `Orbit Forge   |   Local 3D engine
 
   orbitforge check scene.json
@@ -32,6 +32,7 @@ const help = `Orbit Forge   |   Local 3D engine
   orbitforge model scene.json -o character.glb [-static -at 1.2]
   orbitforge catalog
   orbitforge voice list
+  orbitforge voice finish input.wav -preset studio -o out/dialogue.wav
   orbitforge voice preview films/voice.json -o out/voice.wav
   orbitforge doctor
   orbitforge studio [-no-open]   (local editor with voice generation)

@@ -124,7 +124,7 @@ func (v *mp4Writer) configure(output bool) error {
 		return e
 	}
 	if output {
-		if e := m.set32(&bitrate, min(180000000, max(1000000, v.width*v.height*v.fps/3))); e != nil {
+		if e := m.set32(&bitrate, min(180000000, max(2500000, v.width*v.height*v.fps*2/3))); e != nil {
 			return e
 		}
 		if e := m.set32(&videoProfile, 77); e != nil {

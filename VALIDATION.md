@@ -1,5 +1,36 @@
 # Orbit Forge Studio 2.0 preview verification
 
+## Preview 3 · Windows x64
+
+The Preview 2 review is the baseline. This unsigned developer preview was tested locally. The results do not cover a clean PC, a signed-in Claude session or production deployment.
+
+### QA follow-up
+
+| Review | Change and evidence |
+|---|---|
+| H1, H2 | Render replacement maps each clip back to its shot and source time. Local retake retained the split, clip ID, title, aspect ratio, trims and a custom dialogue level. Undo, redo and portable recovery worked. A fresh connector session recovered the trimmed generated movie with no missing footage. |
+| H3, H4 | Missing media blocks delivery. Native MP4 pairing checks the video sample count and timescale. A 12-frame movie was refused for a 36-frame project. JSON and archive references now support content checks. A different blob of the same size failed the identity check. |
+| H5, H6 | The browser regression edited Y at a prior X key and checked both saved values. The zoom envelope was continuous across the tested split. Picture trims use frame boundaries, sound-layer splits use the sample clock. |
+| H7 | Native regression isolates gain zero on both speech and an effect and distinguishes omitted gain. |
+| H8 | A 600-second CPU fixture with 200 simple shots, 14,400 frames and 28,800,000 stereo sample pairs at 96 × 64 opened from a 245,280,774-byte .orbit file. The browser sought to 597.5 seconds and enabled the final live 3D shot. A ten-minute high-detail production with unique models and dialogue has not been qualified. |
+| M1–M3 | Aligned empty titles, stacked overlapping cues, recoverable out-of-range cues and a clear-solo control. Verified title geometry and distinct overlapping rows in Edge. |
+| M4 | Frame-stepped MP4 delivery, cancellation and output-clock checks. An independent decoder counted 24 distinct frames at 1920 × 1080 and four at 3840 × 2160. This is a short encoder test. |
+| M5, M6 | Preview receipts include the renderer and CPU sampling choice. A moved preview can be replaced. The native test catches coincident actors. Intersections are sampled warnings and do not solve general collisions. |
+| M7, M8 | Timeline zoom scales with length. Waveforms enter and leave the visible region. The regression requires visible sound buttons and six rendered waveforms. Panel switching, monitor focus and resizing complement responsive layouts. Edge checked 390 through 1440 CSS pixels. |
+| Further checks | Layered playback now retains a muted, running picture while using separate stems. The 1.125-second seek case was reproduced and fixed. The connector tracks acknowledgments, selection IDs and sequence conflicts. Eight commands were acknowledged in an emulated MCP host. |
+
+### Render and sound evidence
+
+- Intel Iris Xe, Windows x64. Independent decoding counted 358 distinct frames for First Rain (1920 × 1080 at 24 fps), 120 for Sky Harbor (2560 × 1440 at 30 fps) and 101 for Hindi Portrait (1080 × 1920 at 24 fps). AAC can include end padding. A separate GLB check verified the beacon is parented to the animated right wrist.
+- The separate VoiceStudio-derived worker passed silence, exact bypass, leveling, chunk boundary, sample peak ceiling, length and preset differentiation checks. The supplied Hindi A/B WAVs each contain 201,660 samples with zero clipped samples. RMS measured −17.92 and −17.57 dBFS, respectively. Loudness and clipping metrics cannot establish listener preference. The built-in Hindi synthesizer ran in the local UI. The optional desktop profile route used a protocol fixture.
+- LTX source extraction and checksum verification passed. A local MP4 fixture covered prompt-only and starting-frame inputs, insertion, embedding and Undo. The missing-model state was exercised in the real launcher. The tested machine had no installed LTX weights or CUDA GPU. Real Distilled and DFR renders, latency and audio quality remain unverified.
+
+### Reproduction
+
+Run `go test -count=1 -cover ./...`, `go vet ./...` and `bin/studio-pack/python.exe -I -B checks/voice.py`. The verification run passed 33 Go tests with 65.8% Go statement coverage. The browser checks require Playwright and Edge in the QA environment only. From an isolated directory with a writable out folder, run the Node scripts under checks. Use the six-clip standalone page for release and quality, the companion reel for the optional 200-shot quality case, the local executable for studio, master and retake, the extracted connector executable for bridge, and an empty editor with a short MP4 for generation. Use the five-shot flat page with editor and `--record`. The portrait and models tests expect the corresponding files in out.
+
+Remaining work includes long-project memory and crash testing, cross-machine GPU and codec coverage, detailed human rigs and skin deformation, phoneme-based facial animation, physical contacts, accessibility testing with assistive devices, listener review and model-backed LTX inference. The following verification records describe older builds.
+
 ## Preview 2
 
 The Windows x64 build passed 24 Go tests with 70.5% statement coverage and `go vet ./...`. The new tests exercise the local voice endpoint's Host and Origin restrictions, unknown fields, payload size and method boundaries, plus embedded animated geometry and separate voice and sound-effect samples.

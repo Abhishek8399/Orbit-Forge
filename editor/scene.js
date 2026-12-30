@@ -21,11 +21,13 @@ function sampleKeys(base,t,names){
 }
 function poseAt(c,t){
   const p=sampleKeys(c,t,cameraKeys);
-  return c.objects?.length?{...p,objects:c.objects.map(o=>sampleKeys(o,t,objectKeys))}:p;
+  if(!c.objects?.length&&!c.poses?.length)return p;
+  const sampled=items=>items?.map(o=>sampleKeys(o,t,objectKeys));
+  return {...p,objects:sampled(c.objects),poses:sampled(c.poses)};
 }
 function liveModel(c){
   if(c.stage)return blankStage??=Orbit3D.stage();
-  return c.liveShot?shots3D.get(c.liveShot):library.get(c.name)?.model;
+  return c.liveShot?shots3D.get(c.name+'|'+c.liveShot):library.get(c.name)?.model;
 }
 function canEditShot(c){
   if(!c||!boot.layers||project.needsRender||c.name!==boot.name||project.fps!==boot.fps||
@@ -33,11 +35,12 @@ function canEditShot(c){
   return boot.layers.shots.find(s=>s.id===c.shot&&Math.round(c.in*project.fps)>=s.first&&Math.round(c.out*project.fps)<=s.first+s.frames);
 }
 async function getShot(id){
-  if(shots3D.has(id))return shots3D.get(id);
+  const key=boot.name+'|'+id;
+  if(shots3D.has(key))return shots3D.get(key);
   const shot=boot.layers?.shots.find(s=>s.id===id);
   if(!shot)throw Error('Reopen this edit with its original layered film.');
-  const model=await Orbit3D.load(new Blob([bytes64(shot.model)],{type:'model/gltf-binary'}));
-  shots3D.set(id,model);return model;
+  const model=await Orbit3D.load(shot.blob||new Blob([bytes64(shot.model)],{type:'model/gltf-binary'}));
+  shots3D.set(key,model);return model;
 }
 async function prepareScenes(p){
   for(const c of p.clips){
@@ -51,6 +54,7 @@ function initializeSpaces(){
     $(id).setAttribute('aria-pressed',String(workspace===name));
   $('libraryTitle').textContent=workspace==='Scene'?'Scene tree':'Media';
   $('viewLabel').textContent=workspace==='Scene'?'3D viewport':workspace==='Mixer'?'Mix monitor':'Program';
+  $('generate').hidden=workspace!=='Edit';
   $('add').textContent=workspace==='Scene'?'+ New scene':'+ Import';
 }
 function changeSpace(name){
@@ -58,6 +62,7 @@ function changeSpace(name){
   pause();workspace=name;targetId='camera';
   if(name==='Edit'&&!controls[tab]&&!['Activity','Acting'].includes(tab))tab='Picture';
   refresh();
+  if(compact.matches)panels(name==='Scene',name==='Mixer');
 }
 on('sceneRoom',()=>changeSpace('Scene'));on('mixRoom',()=>changeSpace('Mixer'));on('cutRoom',()=>changeSpace('Edit'));
 function makeObject(shape){
@@ -80,8 +85,19 @@ function newScene(){
   scenePage='Transform';refresh();thumbnails(library.get(c.name)).catch(fail);notify('New 3D scene. Drag a part to move it or select the camera to orbit.');
 }
 function meshIndex(){return targetId.startsWith('mesh-')?Number(targetId.slice(5)):-1}
-function activeObject(c){return c?.objects?.find(o=>o.id===targetId)}
+function activeObject(c){return c?.objects?.find(o=>o.id===targetId)||c?.poses?.find(o=>o.id===targetId)}
+function poseNode(c,joint){
+  const node=liveModel(c)?.rig[joint];
+  if(!node)throw Error('Select an available joint.');
+  const id='joint-'+joint;
+  if(!c.poses?.some(o=>o.id===id)){
+    remember();
+    (c.poses??=[]).push({...makeObject('Box'),id,joint,nodeName:node.name,sx:1,sy:1,sz:1});
+  }
+  selectTarget(id);
+}
 function selectTarget(id){
+  if(compact.matches)panels(false,true);
   targetId=id;scenePage=meshIndex()>=0?'Material':'Transform';mediaList();inspector();keyTrack();paint();
 }
 function sceneTree(root){
@@ -98,6 +114,15 @@ function sceneTree(root){
   }
   row('camera','Camera & lights','◉');
   for(const [index,o] of (c.objects||[]).entries())row(o.id,o.shape+' '+(index+1),o.hidden?'–':'◇');
+  if(model.rig.length){
+    const list=el('select');list.ariaLabel='Pose a joint';list.id='rig';
+    list.append(new Option('Pose a joint or object…',''));
+    const ordered=model.rig.map((node,i)=>({...node,i})).sort((a,b)=>Number(b.bone)-Number(a.bone));
+    for(const {name,i,bone} of ordered)list.append(new Option((bone?'Bone · ':'')+(name||'Joint')+'  #'+(i+1),i));
+    list.value=String(activeObject(c)?.joint??'');
+    list.onchange=()=>{if(list.value!=='')poseNode(c,Number(list.value));else selectTarget('camera')};
+    root.append(list);
+  }
   if(model.meshes.length){
     const search=el('input');search.placeholder='Find a mesh';search.type='search';search.ariaLabel='Find a mesh';root.append(search);
     const list=el('div',undefined,'meshTree');root.append(list);
@@ -114,10 +139,11 @@ function sceneTree(root){
     search.oninput=results;results();
   }
 }
-function recordKey(target,names,time){
+function recordKey(target,names,time,changed=[]){
   const list=target.keys??=[];
   const existing=list.findIndex(k=>Math.abs(k.time-time)<.5/project.fps);
-  const key={time,...props(target,names)};
+  const key={time,...props(sampleKeys(target,time,names),names)};
+  for(const channel of changed)key[channel]=target[channel];
   if(existing>=0)list[existing]=key;else list.push(key);
   list.sort((a,b)=>a.time-b.time);
 }
@@ -163,7 +189,9 @@ function sceneControls(root,tabs,c){
   const mi=meshIndex(),mesh=model.meshes[mi];
   if(!mesh&&!obj)targetId='camera';
   const target=obj||c,names=obj?objectKeys:cameraKeys;
-  const pages=mesh?['Material']:obj?['Transform','Material','Shape']:['Transform','Light','Acting'];
+  const posing=Number.isInteger(obj?.joint);
+  if(posing)root.append(el('h3','Pose · '+(obj.nodeName||'Joint')),el('p','Local offsets follow the source animation. Add keys to animate this joint.'));
+  const pages=posing?['Transform']:mesh?['Material']:obj?['Transform','Material','Shape']:['Transform','Light','Acting'];
   if(!pages.includes(scenePage))scenePage=pages[0];
   for(const label of pages){
     const b=button(label,()=>{scenePage=label;inspector()},'');b.setAttribute('aria-pressed',String(scenePage===label));tabs.append(b);
@@ -207,11 +235,13 @@ function sceneControls(root,tabs,c){
   if(!obj&&scenePage==='Acting'&&model.names.length)fields.animation=['Motion',['',...model.names]];
   for(const [k,desc] of Object.entries(fields)){
     field(root,target,k,desc,()=>{
-      if(target.keys?.length&&names.includes(k)){recordKey(target,names,nowIn(c));keyTrack();keyName()}
+      if(target.keys?.length&&names.includes(k)){recordKey(target,names,nowIn(c),[k]);keyTrack();keyName()}
       paint();
     });
   }
-  if(obj){
+  if(posing){
+    root.append(button('Clear joint motion',()=>{remember();c.poses=c.poses.filter(p=>p!==obj);selectTarget('camera')}));
+  }else if(obj){
     root.append(button(obj.wire?'Solid view':'Wireframe',()=>{remember();obj.wire=!obj.wire;paint();inspector()}),
       button('Duplicate part',()=>{if(c.objects.length>=128)return;remember();const o=clone(obj);o.id=makeObject(o.shape).id;o.x+=.15;for(const k of o.keys||[])k.x+=.15;c.objects.push(o);selectTarget(o.id)}),
       button('Remove part',()=>{remember();c.objects=c.objects.filter(o=>o!==obj);selectTarget('camera')}));
@@ -228,7 +258,7 @@ canvas.addEventListener('pointerdown',e=>{
   const id=e.shiftKey?'camera':m.pick(2*(x*Math.cos(rad)-y*Math.sin(rad))/(side*ar),-2*(x*Math.sin(rad)+y*Math.cos(rad))/side);
   selectTarget(id);
   const obj=activeObject(c);
-  viewportDrag={x:e.clientX,y:e.clientY,start:clone(obj||c),c,obj,side,changed:false};
+  viewportDrag={x:e.clientX,y:e.clientY,start:sampleKeys(obj||c,nowIn(c),obj?objectKeys:cameraKeys),c,obj,side,changed:false};
   canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove',e=>{
@@ -239,7 +269,7 @@ canvas.addEventListener('pointermove',e=>{
   const {obj,c,start}=d;
   if(obj){obj.x=clamp(start.x+dx*2.3/d.side,-2,2);obj.y=clamp(start.y-dy*2.3/d.side,-2,2)}
   else{c.yaw=clamp(start.yaw+dx*.45,-180,180);c.pitch=clamp(start.pitch+dy*.45,-89,89)}
-  if((obj||c).keys?.length)recordKey(obj||c,obj?objectKeys:cameraKeys,nowIn(c));
+  if((obj||c).keys?.length)recordKey(obj||c,obj?objectKeys:cameraKeys,nowIn(c),obj?['x','y']:['yaw','pitch']);
   paint();
 });
 canvas.addEventListener('lostpointercapture',()=>{viewportDrag=null;inspector();keyTrack()});
@@ -247,7 +277,9 @@ function checkSceneData(c){
   if(c.objects!==undefined&&(!Array.isArray(c.objects)||c.objects.length>128))throw Error('Invalid 3D objects.');
   if(c.surfaces!==undefined&&(!Array.isArray(c.surfaces)||c.surfaces.length>16000||c.surfaces.some(s=>!Number.isInteger(s.i)||s.i<0||!/^#[\da-f]{6}$/i.test(s.color)||![s.rough,s.metal].every(v=>Number.isFinite(v)&&v>=0&&v<=1))))throw Error('Invalid material.');
   if(c.liveShot&&(!Number.isFinite(c.liveFirst)||c.liveFirst<0||typeof c.liveShot!=='string'))throw Error('Invalid shot timing.');
-  for(const target of [c,...c.objects||[]]){
+  if(c.poses!==undefined&&(!Array.isArray(c.poses)||c.poses.length>16000||new Set(c.poses.map(p=>p.joint)).size!==c.poses.length||
+    c.poses.some(p=>!Number.isInteger(p.joint)||p.joint<0||p.id!=='joint-'+p.joint||typeof p.nodeName!=='string')))throw Error('Invalid rig controls.');
+  for(const target of [c,...c.objects||[],...c.poses||[]]){
     const names=target===c?cameraKeys:objectKeys;
     if(target!==c&&(!shapes.includes(target.shape)||typeof target.id!=='string'||!/^#[\da-f]{6}$/i.test(target.color)||names.some(k=>!Number.isFinite(target[k])||Math.abs(target[k])>1000)))throw Error('Invalid mesh data.');
     if(target.keys!==undefined&&(!Array.isArray(target.keys)||target.keys.length>20000||target.keys.some((key,i)=>!Number.isFinite(key.time)||key.time<0||(i&&key.time<=target.keys[i-1].time)||names.some(k=>!Number.isFinite(key[k])||Math.abs(key[k])>1000))))throw Error('Invalid keyframes.');

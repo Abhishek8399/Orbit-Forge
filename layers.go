@@ -13,7 +13,7 @@ func (ed *editList) productionLayers() (object, error) {
 	stereoBytes := 44 + 4*sampleAt(ed.frames, ed.film.FPS)
 	remaining := budget - stereoBytes*2
 	if remaining < 0 {
-		return nil, fmt.Errorf("voice and effects exceed the 128 MiB editor layer budget. Split this project into sequences or omit -layers")
+		return nil, fmt.Errorf("%w for voice and effects", errLayerBudget)
 	}
 	shots := make([]object, 0, len(ed.cuts))
 	for _, c := range ed.cuts {
@@ -27,7 +27,7 @@ func (ed *editList) productionLayers() (object, error) {
 		}
 		remaining -= b.Len()
 		if remaining < 0 {
-			return nil, fmt.Errorf("layers exceed 128 MiB at shot %q. Split this project into sequences or omit -layers", c.id)
+			return nil, fmt.Errorf("%w at shot %q", errLayerBudget, c.id)
 		}
 		var lines []object
 		for _, track := range c.tracks {

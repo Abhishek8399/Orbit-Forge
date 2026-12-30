@@ -4,6 +4,7 @@ import (
 	"embed"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -16,7 +17,7 @@ var cutFiles embed.FS
 
 func editorPage(data object) (string, error) {
 	parts := map[string]string{}
-	for _, name := range []string{"index.html", "style.css", "cut.js", "inspector.js", "scene.js", "mix.js", "host.js", "model.bundle.js"} {
+	for _, name := range []string{"index.html", "style.css", "cut.js", "inspector.js", "scene.js", "mix.js", "project.js", "delivery.js", "generate.js", "host.js", "model.bundle.js"} {
 		b, e := cutFiles.ReadFile("editor/" + name)
 		if e != nil {
 			return "", e
@@ -27,7 +28,7 @@ func editorPage(data object) (string, error) {
 	if e != nil {
 		return "", e
 	}
-	program := strings.Join([]string{parts["model.bundle.js"], parts["cut.js"], parts["inspector.js"], parts["scene.js"], parts["mix.js"], parts["host.js"]}, "\n")
+	program := strings.Join([]string{parts["model.bundle.js"], parts["cut.js"], parts["inspector.js"], parts["scene.js"], parts["mix.js"], parts["project.js"], parts["delivery.js"], parts["generate.js"], parts["host.js"]}, "\n")
 	boot := "window.orbitProject=" + string(init) + ";"
 	return strings.NewReplacer("/* ORBIT_STYLE */", parts["style.css"], "/* ORBIT_BOOT */", boot, "/* ORBIT_SCRIPT */", program).Replace(parts["index.html"]), nil
 }
@@ -37,6 +38,10 @@ func projectData(path, cache string, layers bool) (object, error) {
 	if e != nil {
 		return nil, e
 	}
+	return ed.editorData(path, layers)
+}
+func (ed *editList) editorData(path string, layers bool) (object, error) {
+	var e error
 	var source object
 	if err := readSpec(path, &source); err != nil {
 		return nil, err
@@ -60,6 +65,7 @@ func editorCLI(args []string) error {
 	voice := fs.String("voice", "", "optional portrait dialogue WAV")
 	out := fs.String("o", "", "new standalone HTML editor")
 	reel := fs.Bool("reel", false, "open as vertical social edit")
+	linked := fs.Bool("linked", false, "stream movie, stems and 3D layers to a companion .orbit file")
 	layers := fs.Bool("layers", false, "embed live 3D shots and separate voice and effects for in-studio editing")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -68,6 +74,9 @@ func editorCLI(args []string) error {
 		return fmt.Errorf("use editor -o cut.html [-movie clip.mp4 -film film.json] [-reel]")
 	}
 	data := object{}
+	if *linked {
+		*layers = true
+	}
 	if *layers && *project == "" {
 		return fmt.Errorf("use -layers with -film and its matching -movie")
 	}
@@ -75,10 +84,43 @@ func editorCLI(args []string) error {
 		if *movie == "" {
 			return fmt.Errorf("pair -film with a matching -movie")
 		}
-		var e error
-		data, e = projectData(*project, filepath.Join(filepath.Dir(*project), ".orbit-cache"), *layers)
+		ed, e := compileFilm(*project, filepath.Join(filepath.Dir(*project), ".orbit-cache"))
 		if e != nil {
 			return e
+		}
+		st, e := os.Lstat(*movie)
+		if e != nil {
+			return e
+		}
+		if !st.Mode().IsRegular() || !strings.EqualFold(filepath.Ext(*movie), ".mp4") {
+			return fmt.Errorf("choose a regular MP4 file")
+		}
+		if e = checkMovie(*movie, ed.frames, ed.film.FPS); e != nil {
+			return fmt.Errorf("cannot pair film and movie: %w", e)
+		}
+		disk := *linked || *layers && st.Size() > 96<<20
+		data, e = ed.editorData(*project, *layers && !disk)
+		if errors.Is(e, errLayerBudget) {
+			disk = true
+			data, e = ed.editorData(*project, false)
+		}
+		if e != nil {
+			return e
+		}
+		if disk {
+			if *portrait != "" || *voice != "" {
+				return fmt.Errorf("import additional portraits and audio after opening a linked reel")
+			}
+			if _, err := os.Lstat(*out); !os.IsNotExist(err) {
+				return fmt.Errorf("choose a fresh HTML output")
+			}
+			data["reel"] = *reel
+			linkedPath := *out + ".orbit"
+			if e = ed.linkedReel(*movie, linkedPath, data); e != nil {
+				return e
+			}
+			data = object{"companion": filepath.Base(linkedPath)}
+			*movie = ""
 		}
 	}
 	if *movie != "" {
@@ -127,5 +169,9 @@ func editorCLI(args []string) error {
 	if e = marker(*out, html); e != nil {
 		return e
 	}
-	return report(object{"editor": *out, "bytes": len(html)})
+	result := object{"editor": *out, "bytes": len(html)}
+	if file, ok := data["companion"]; ok {
+		result["import"] = file
+	}
+	return report(result)
 }

@@ -24,13 +24,14 @@ type editCommand struct {
 	Action object `json:"action"`
 }
 type localShow struct {
-	mu           sync.Mutex
-	id, job      string
-	queue        []editCommand
-	serial       int
-	demo, output []byte
-	result       object
-	processing   bool
+	mu                        sync.Mutex
+	id, job                   string
+	queue                     []editCommand
+	serial, applied, rejected int
+	selection                 string
+	demo, output              []byte
+	result                    object
+	processing                bool
 }
 
 func newID() (string, error) {
@@ -51,14 +52,16 @@ func editorTools() []object {
 	session := object{"type": "string", "description": "The session returned by open_editor."}
 	tools := []object{
 		{"name": "open_editor", "description": "Open the interactive Orbit Forge video and photo editor. Keep the session value for orbit_edit. In unsupported clients, open the packaged Cut Room HTML manually.", "inputSchema": schema(object{}), "_meta": object{"ui": object{"resourceUri": editorURI}}},
-		{"name": "orbit_edit", "description": "Queue one reversible change for the open Cut Room. Indices are zero based. Use select, seek seconds, split, trimL, trimR, earlier, later, remove, undo, format (9:16 or 16:9) or set. For live 3D use workspace (Edit, Scene, Mixer), newScene, addShape (Box, Sphere, Cone, Cylinder, Ring, Knot, Crystal), setPart on the added part (x, y, z, rx, ry, rz, sx, sy, sz, color, rough, metal, glow, twist, taper, bevel) or keyframe at the current playhead. Set supports caption, fit (Fit/Fill), zoom, x, y, rotate, opacity, brightness, contrast, saturation, hue, blur, gain, motion, fade, ink, textY, fontSize and background. For an imported GLB use yaw, pitch, turn, dolly or expression (Rest, Smile, Sad, Surprised, Angry). For 3D project edits, set expression3d, dialogue, emotion, action or fov on the first actor or line. These need a new render. A queued edit is only confirmed after it appears in the app. Do not claim visual review without a shared frame.", "inputSchema": schema(object{"session": session, "op": object{"type": "string", "enum": []string{"select", "seek", "split", "trimL", "trimR", "earlier", "later", "remove", "undo", "format", "set", "workspace", "newScene", "addShape", "setPart", "keyframe"}}, "field": object{"type": "string"}, "value": object{"type": []string{"string", "number"}}}, "session", "op")},
+		{"name": "orbit_edit", "description": "Queue one reversible change for the open Cut Room. Indices are zero based. Use select, seek seconds, split, trimL, trimR, earlier, later, remove, undo, format (9:16 or 16:9) or set. For live 3D use workspace (Edit, Scene, Mixer), newScene, addShape (Box, Sphere, Cone, Cylinder, Ring, Knot, Crystal), setPart on the added part (x, y, z, rx, ry, rz, sx, sy, sz, color, rough, metal, glow, twist, taper, bevel) or keyframe at the current playhead. Set supports caption, fit (Fit/Fill), zoom, x, y, rotate, opacity, brightness, contrast, saturation, hue, blur, gain, motion, fade, ink, textY, fontSize and background. For an imported GLB use yaw, pitch, turn, dolly or expression (Rest, Smile, Sad, Surprised, Angry). For 3D project edits, set expression3d, dialogue, emotion, action or fov on the first actor or line. These need a new render. Use orbit_status to confirm the applied sequence. Pass base for compare-and-queue, clipId for a guarded edit, or select by clip ID. Do not claim visual review without a shared frame.", "inputSchema": schema(object{"session": session, "op": object{"type": "string", "enum": []string{"select", "seek", "split", "trimL", "trimR", "earlier", "later", "remove", "undo", "format", "set", "workspace", "newScene", "addShape", "setPart", "keyframe"}}, "field": object{"type": "string"}, "base": object{"type": "integer", "minimum": 0}, "clipId": object{"type": "string", "maxLength": 80}, "value": object{"type": []string{"string", "number"}}}, "session", "op")},
 	}
 	add := func(name string, properties object, required ...string) {
 		properties["session"] = session
 		tools = append(tools, object{"name": name, "description": "Internal editor operation for the active local view.", "inputSchema": schema(properties, append(required, "session")...), "_meta": object{"ui": object{"visibility": []string{"app"}}}})
 	}
+	tools = append(tools, object{"name": "orbit_status", "description": "Read queued, applied and blocked edit numbers and the selected clip ID. A queued edit is pending until applied.", "inputSchema": schema(object{"session": session}, "session")})
+	add("orbit_ack", object{"id": object{"type": "integer", "minimum": 1}, "ok": object{"type": "boolean"}, "clipId": object{"type": "string", "maxLength": 80}}, "id", "ok")
 	add("orbit_project", object{})
-	add("orbit_voice", object{"text": object{"type": "string", "maxLength": 500}, "voice": object{"type": "string"}, "emotion": object{"type": "string"}, "pace": object{"type": "number"}}, "text", "voice")
+	add("orbit_voice", object{"text": object{"type": "string", "maxLength": 500}, "voice": object{"type": "string"}, "emotion": object{"type": "string"}, "pace": object{"type": "number"}, "mastering": object{"type": "string", "enum": []string{"raw", "studio", "warm", "clear"}}}, "text", "voice")
 	add("orbit_pull", object{"after": object{"type": "integer", "minimum": 0}}, "after")
 	add("orbit_media", object{"offset": object{"type": "integer", "minimum": 0}, "job": object{"type": "string"}}, "offset")
 	add("orbit_preview", object{"film": object{"type": "object"}}, "film")
@@ -84,7 +87,7 @@ func (s *localShow) call(name string, args object) (object, error) {
 			return nil, e
 		}
 		s.id = id
-		s.serial = 0
+		s.serial, s.applied, s.rejected, s.selection = 0, 0, 0, ""
 		s.queue = nil
 		s.job = ""
 		s.output = nil
@@ -103,7 +106,8 @@ func (s *localShow) call(name string, args object) (object, error) {
 		voice, _ := args["voice"].(string)
 		emotion, _ := args["emotion"].(string)
 		pace, _ := args["pace"].(float64)
-		wav, e := studioVoice(spokenLine{text, voice, emotion, pace})
+		preset, _ := args["mastering"].(string)
+		wav, e := studioVoice(spokenLine{Text: text, Voice: voice, Emotion: emotion, Pace: pace, Mastering: preset})
 		if e != nil {
 			return nil, e
 		}
@@ -118,7 +122,40 @@ func (s *localShow) call(name string, args object) (object, error) {
 			return nil, e
 		}
 		return object{"film": f}, nil
+	case "orbit_status":
+		return object{"queued": s.serial, "applied": s.applied, "blocked": s.rejected, "clipId": s.selection}, nil
+	case "orbit_ack":
+		id, e := number(args["id"])
+		ok, valid := args["ok"].(bool)
+		selection, _ := args["clipId"].(string)
+		if e != nil || !valid || id < 1 || id > s.serial || id > s.applied+1 || len(selection) > 80 {
+			return nil, fmt.Errorf("invalid edit acknowledgment")
+		}
+		if id == s.applied+1 {
+			s.selection = selection
+			if ok {
+				s.applied = id
+				s.rejected = 0
+				s.queue = s.queue[1:]
+			} else {
+				s.rejected = id
+			}
+		}
+		return object{"applied": s.applied}, nil
 	case "orbit_edit":
+		if len(s.queue) >= 128 || s.rejected != 0 {
+			return nil, fmt.Errorf("pending edits need attention in the active editor")
+		}
+		if raw, ok := args["base"]; ok {
+			if base, e := number(raw); e != nil || base != s.serial {
+				return nil, fmt.Errorf("stale edit sequence, check orbit_status")
+			}
+		}
+		if raw, ok := args["clipId"]; ok {
+			if clip, valid := raw.(string); !valid || clip == "" || len(clip) > 80 {
+				return nil, fmt.Errorf("invalid clip id")
+			}
+		}
 		op, ok := args["op"].(string)
 		if !ok || !strings.Contains(" select seek split trimL trimR earlier later remove undo format set workspace newScene addShape setPart keyframe ", " "+op+" ") || strings.Contains(op, " ") {
 			return nil, fmt.Errorf("unsupported edit")
@@ -128,10 +165,7 @@ func (s *localShow) call(name string, args object) (object, error) {
 			return nil, fmt.Errorf("edit exceeds 4 KiB")
 		}
 		s.serial++
-		s.queue = append(s.queue, editCommand{s.serial, object{"op": op, "field": args["field"], "value": args["value"]}})
-		if len(s.queue) > 128 {
-			s.queue = s.queue[1:]
-		}
+		s.queue = append(s.queue, editCommand{s.serial, object{"op": op, "field": args["field"], "value": args["value"], "clipId": args["clipId"]}})
 		return object{"queued": s.serial, "status": "pending in active editor"}, nil
 	case "orbit_pull":
 		after, e := number(args["after"])
@@ -139,7 +173,7 @@ func (s *localShow) call(name string, args object) (object, error) {
 			return nil, e
 		}
 		commands := []editCommand{}
-		if len(s.queue) > 0 && s.queue[0].ID > after+1 {
+		if after < s.applied || after > s.serial || len(s.queue) > 0 && s.queue[0].ID > after+1 {
 			return nil, fmt.Errorf("missed edits, reopen the editor")
 		}
 		for _, entry := range s.queue {
@@ -220,6 +254,14 @@ func safePreview(src []byte) error {
 				}
 				count += o.Array.Count
 			}
+			if len(o.Joints) > 64 {
+				return fmt.Errorf("too many preview pivots")
+			}
+			for _, keys := range o.Joints {
+				if len(keys) > 120 {
+					return fmt.Errorf("reduce preview joint keys")
+				}
+			}
 			if count > 600 || o.File != "" || o.Shape == "obj" || o.Shape == "glb" || o.Travel > 80 || o.Until > 60 || len(o.Keys) > 120 || len(o.Profile) > 64 || len(o.Path) > 64 || len(o.Cues) > 32 {
 				return fmt.Errorf("preview too complex or contains a file reference")
 			}
@@ -294,6 +336,8 @@ func (s *localShow) runPreview(job string, src []byte) {
 		if e = ed.movie(pass, dest, cache, true, result); e != nil {
 			return e
 		}
+		ed.bindProfile(pass)
+		result["revision"] = ed.revision
 		if e = ed.record(cache, dest); e != nil {
 			return e
 		}
@@ -383,7 +427,7 @@ func serveEditor(in io.Reader, out io.Writer, demo []byte) error {
 					text = "Orbit Forge session " + result["session"].(string) + ". Use orbit_edit to queue changes in this view."
 				}
 				if req.Params.Name == "orbit_edit" {
-					text = "Queued. Check Activity in the active editor for confirmation."
+					text = "Queued. Check orbit_status for confirmation."
 				}
 				response["result"] = object{"structuredContent": result, "content": []object{{"type": "text", "text": text}}}
 			default:

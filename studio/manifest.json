@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "orbit-forge",
   "display_name": "Orbit Forge · Cut Room",
-  "version": "2.0.0-preview.2",
+  "version": "2.0.0-preview.3",
   "description": "Edit a local film in a supported interactive MCP view. Includes a 3D pilot, timeline, voice and GPU preview controls.",
   "author": {
     "name": "Orbit Forge"

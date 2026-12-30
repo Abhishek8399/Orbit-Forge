@@ -66,6 +66,13 @@ async function tool(name,args={}){
   for(const change of [{op:'newScene'},{op:'addShape',value:'Sphere'},{op:'setPart',field:'x',value:.25},{op:'keyframe'}])
     await tool('orbit_edit',{session,...change});
   await app.getByText(/Claude applied keyframe/).waitFor({timeout:18000});
+  let state;
+  for(let i=0;i<40;i++){
+    state=(await tool('orbit_status',{session})).structuredContent;
+    if(state.applied===8)break;
+    await page.waitForTimeout(100);
+  }
+  assert.equal(state.applied,8);assert.equal(state.blocked,0);assert.ok(state.clipId);
   assert.equal(await app.locator('.treeNode').count(),5);
   assert.equal(await app.locator('.diamond').count(),1);
   assert.equal(await app.locator('input[name=x]').inputValue(),'0.25');

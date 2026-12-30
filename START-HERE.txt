@@ -1,6 +1,23 @@
 ORBIT FORGE  /  WINDOWS x64
 
-Studio preview 2
+Studio 2.0 Preview 3 / Windows x64 / Unsigned developer build
+
+Start with Open-Studio.cmd in the extracted folder. Use the full application
+for local speech, updated shots, optional LTX and frame-checked MP4 exports.
+If you have a source checkout, see STUDIO.md for the Windows build first.
+
+Claude Code: open this folder as the project root. Read CLAUDE.md. Try
+"Check films/sky-harbor.json, create a new storyboard and preview, then
+export the launch shot as an animated GLB. Keep the original unchanged."
+
+Claude Desktop: use the Orbit-Forge.mcpb extension if your host allows it.
+Try "Open Orbit Forge, select Arrival and add a caption. Check orbit_status
+after each edit and leave the view paused." See STUDIO.md for installation.
+
+Play Sky-Harbor-QHD.mp4 for a 2560 x 1440 animation, First-Rain-HD.mp4 for
+the 1080p film or Hindi-Portrait.mp4 for a vertical speech test.
+Import Sky-Harbor.glb to explore its model. Select Scene > Pose a joint or
+object to add motion. Press F to focus the monitor and L to loop a clip.
 
 Extract the whole Windows ZIP. Double-click Open-Studio.cmd for the local editor
 with voice generation. Keep its terminal open while editing. Ctrl+C stops the
@@ -9,17 +26,21 @@ local service. Open the printed local address in Edge if your browser does not o
 Use Scene > New scene to create and animate objects. Select an item and add a key,
 move the playhead, then move or rotate it. Use Mixer > Voice to generate Hindi or
 English speech at the playhead. Mixer > Levels separates film dialogue and effects.
-See STUDIO.md for controls and limits.
+See STUDIO.md for controls, limits and troubleshooting.
 
 Open Orbit-Studio.html in Edge or Chrome. Press Play for the Hindi portrait.
 Choose a shot in Media. Drag the time ruler. Press S to split and Ctrl+Z to undo.
 Use 3D for model lighting and motion, Acting for the film script, and Review before Export.
 Import your own GLB, photos or recordings. Save edit downloads a project that references
-your original media by filename. Keep those files together.
+the source media. Use Collect project for a portable .orbit file.
+For frame-checked MP4 delivery use Export > Render master in the local app.
 
-For the interactive connector, install Orbit-Forge.mcpb in Claude Desktop if your
-host and policy support local extensions. Ask Claude to open the Orbit Forge editor.
-The local HTML editor also works without an account. See STUDIO.md for the details.
+Mixer > Voice offers Studio, Warm, Clear and Raw. Choose Audition voice before
+inserting a line. Built-in speech works offline. The optional VoiceStudio profiles
+need the VoiceStudio desktop backend on this computer. See STUDIO.md.
+
+Edit > LTX is optional. Read ltx/README.md before installation. Model weights
+are separate and large. The 3D engine, voice filters and editor work without LTX.
 
 The command-line engine lives beside its studio-pack folder. For a quick diagnosis run
 .\orbitforge.exe doctor
@@ -41,4 +62,4 @@ Try asking Claude to turn examples/robot.json into a four-second vertical animat
 Ask it to inspect a small preview before the final render and give you the GLB too.
 
 Read SCENE.md for the format and CLAUDE.md for the compact assistant workflow.
-Source, samples and build instructions are at https://github.com/Abhishek8399/3D-Rendering-Engine
+Source, samples and build instructions are at https://github.com/Abhishek8399/Orbit-Forge

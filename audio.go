@@ -101,9 +101,10 @@ func saveTake(path string, pcm []int16) error {
 }
 
 type soundEvent struct {
-	At        float64
-	Kind      string
-	Gain, Pan float64
+	At   float64
+	Kind string
+	Gain *float64 `json:",omitempty"`
+	Pan  float64
 }
 
 type take struct {
@@ -145,12 +146,12 @@ func foley(ev soundEvent) (take, error) {
 	default:
 		return take{}, fmt.Errorf("unknown effect %q", ev.Kind)
 	}
-	if ev.At < 0 || math.Abs(ev.Pan) > 1 || ev.Gain < 0 || ev.Gain > 2 {
+	if ev.At < 0 || math.Abs(ev.Pan) > 1 || (ev.Gain != nil && (*ev.Gain < 0 || *ev.Gain > 2)) {
 		return take{}, fmt.Errorf("invalid effect at %g", ev.At)
 	}
-	g := ev.Gain
-	if g == 0 {
-		g = .32
+	g := .32
+	if ev.Gain != nil {
+		g = *ev.Gain
 	}
 	a := take{start: int(math.Round(ev.At * sampleRate)), pcm: make([]int16, int(seconds*sampleRate)), gain: g, pan: ev.Pan}
 	prev := 0.

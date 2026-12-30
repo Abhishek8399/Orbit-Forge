@@ -78,6 +78,8 @@ type Object struct {
 	Profile                            profile
 	Array                              *Array
 	Children                           []Object
+	Joints                             map[string][]Key
+	Attach                             string
 	Person                             *Actor
 	Seat, Hold                         string
 	Travel, Until                      float64
@@ -400,13 +402,76 @@ func (s *Studio) build(parent *node, o Object, depth int) error {
 			return fmt.Errorf("%s: %w", o.ID, err)
 		}
 	}
+	if depth == 0 && o.Attach != "" {
+		return fmt.Errorf("%s: attachments need a parent", o.ID)
+	}
+	if len(o.Joints) > 0 {
+		for name, keys := range o.Joints {
+			joint, err := uniqueNode(n, name)
+			if err != nil {
+				return fmt.Errorf("%s: %w", o.ID, err)
+			}
+			if len(keys) == 0 || len(keys) > 20000 || keys[len(keys)-1].T > s.Seconds {
+				return fmt.Errorf("%s: invalid joint track length or time", name)
+			}
+			if err = validKeys(keys, false); err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
+			base := joint.move
+			joint.anim(func(t float64, p Pose) Pose {
+				if base != nil {
+					p = base(t, p)
+				}
+				delta, _, _ := track(keys, t, at(V{}), V{}, 0)
+				p.P = p.P.add(delta.P)
+				p.R = p.R.add(delta.R)
+				p.S = p.S.had(delta.S)
+				return p
+			})
+		}
+	}
 	for _, kid := range o.Children {
-		if e := s.build(n, kid, depth+1); e != nil {
+		mount := n
+		if kid.Attach != "" {
+			mount, err = uniqueNode(n, kid.Attach)
+			if err != nil {
+				return fmt.Errorf("mount %s: %w", kid.ID, err)
+			}
+		}
+		if e := s.build(mount, kid, depth+1); e != nil {
 			return e
 		}
 	}
 	return nil
 }
+
+// Resolve a single named pivot, refusing ambiguity instead of picking a limb at random.
+func uniqueNode(root *node, name string) (*node, error) {
+	var found *node
+	var walk func(*node) error
+	walk = func(n *node) error {
+		for _, child := range n.kids {
+			if child.name == name {
+				if found != nil {
+					return fmt.Errorf("ambiguous pivot %q", name)
+				}
+				found = child
+			}
+			if e := walk(child); e != nil {
+				return e
+			}
+		}
+		return nil
+	}
+	if err := walk(root); err != nil {
+		return nil, err
+	}
+	if found == nil {
+		return nil, fmt.Errorf("unknown pivot %q", name)
+	}
+	return found, nil
+}
+
 func readScene(path string) (*Studio, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {

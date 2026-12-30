@@ -47,7 +47,7 @@ export function stage(){
 function buildScene(asset){
   const r=device(),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(32,1,.01,200);
   camera.position.set(0,0,4.1);camera.lookAt(0,0,0);
-  scene.environment=environment;scene.environmentIntensity=.52;
+  scene.environment=environment;scene.environmentIntensity=.68;
   const pivot=new THREE.Group(),model=asset.scene;
   const bounds=new THREE.Box3().setFromObject(model,true);
   const size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
@@ -56,21 +56,23 @@ function buildScene(asset){
   const sc=1.93/denom;
   const mount=new THREE.Group();mount.scale.setScalar(sc);mount.position.copy(center).multiplyScalar(-sc);
   mount.add(model);pivot.add(mount);scene.add(pivot);
-  const key=new THREE.DirectionalLight(0xffead1,2.9);key.position.set(3.2,4,4);
+  const key=new THREE.DirectionalLight(0xffefd9,3.3);key.position.set(3.2,4,4);
   key.castShadow=true;key.shadow.mapSize.set(1536,1536);
   Object.assign(key.shadow.camera,{left:-1.8,right:1.8,bottom:-1.8,top:1.8,near:.1,far:14});
   key.shadow.camera.updateProjectionMatrix();key.shadow.bias=-.0003;key.shadow.normalBias=.007;
   const rim=new THREE.DirectionalLight(0xaddbff,2.2);rim.position.set(-3,2,-3);
-  const fill=new THREE.HemisphereLight(0xd6eaff,0xffbe96,.62);scene.add(key,rim,fill);
+  const fill=new THREE.HemisphereLight(0xe5efff,0xffd6b4,.88);scene.add(key,rim,fill);
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(10,10),new THREE.ShadowMaterial({opacity:.34}));
   floor.rotation.x=-Math.PI/2;floor.position.y=-size.y*sc/2-.002;floor.receiveShadow=true;scene.add(floor);
-  const morphs=[];let bones=0,triangles=0,portrait=false;
+  const morphs=[],rig=[],restore=[];let bones=0,triangles=0,portrait=false;
   model.traverse(o=>{
     if(o.isBone)bones++;
+    if(o.isBone||(o.name&&!o.isCamera&&o!==model))rig.push(o);
     if(!o.isMesh)return;
     o.castShadow=o.receiveShadow=true;
     const mat=o.material;
     if(mat?.name==='WovenIndigo'){
+      mat.color.setRGB(.018,.082,.206);mat.roughness=.72;
       const p=o.geometry.attributes.position;
       for(let i=0;i<p.count;i++){
         const y=p.getY(i),flare=Math.exp(-Math.pow((y-1.454)/.024,2));
@@ -80,8 +82,14 @@ function buildScene(asset){
     }
     if(mat?.name==='VitMouth'){mat.color.setRGB(.38,.27,.28);mat.roughness=.74}
     if(mat?.name==='VitSkin'){
-      portrait=true;mat.roughnessMap=null;mat.roughness=.68;mat.normalScale.set(.35,.35);
-      mat.color.setRGB(1,.96,.95);mat.metalness=0;mat.needsUpdate=true;
+      portrait=true;mat.roughnessMap=null;mat.roughness=.68;mat.normalScale.set(.17,.17);
+      mat.color.setRGB(1,.96,.95);mat.metalness=0;
+      // Filter tiny skin texture details before downsampling to the delivery grid.
+      mat.onBeforeCompile=shader=>{
+        const filtered=THREE.ShaderChunk.map_fragment.replace(/texture2D\(\s*map,\s*vMapUv\s*\)/,'texture2D(map, vMapUv, 1.6)');
+        shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',filtered);
+      };
+      mat.needsUpdate=true;
     }
     // The source portrait expects a custom cornea shader. Project its iris
     // cap onto the exposed sclera for the standard PBR material used here.
@@ -101,7 +109,9 @@ function buildScene(asset){
     if(/^VitSclera/.test(mat?.name)){mat.color.setRGB(.76,.75,.72);mat.roughness=.37}
     if(mat?.name==='VitBrowCardsMat'){o.scale.y=.44;o.position.y=1.65*(1-.44)-.001}
     if(mat?.userData?.orbitHair&&mat.aoMap){
-      mat.alphaMap=mat.aoMap;mat.aoMap=null;mat.alphaTest=.43;mat.alphaToCoverage=true;mat.roughness=.78;
+      mat.alphaMap=mat.aoMap;mat.aoMap=null;mat.alphaTest=.025;mat.alphaToCoverage=false;mat.roughness=.73;
+      mat.transparent=true;mat.depthWrite=false;mat.opacity=mat.name==='VitBrowCardsMat'?.5:.87;
+      mat.color.setRGB(.52,.31,.19);
       mat.needsUpdate=true;
     }
     if(mat?.transparent)o.castShadow=false;
@@ -169,6 +179,10 @@ function buildScene(asset){
   const names=asset.animations.map((a,i)=>String(i+1)+' · '+(a.name||'Take'));
   let playing=-1;
   function draw(t,c,energy=0){
+    while(restore.length){
+      const {node,q,p,s}=restore.pop();
+      node.quaternion.copy(q);node.position.copy(p);node.scale.copy(s);
+    }
     arrange(c);
     for(const m of morphs)m.o.morphTargetInfluences[m.i]=m.base;
     const index=names.indexOf(c.animation);
@@ -177,6 +191,16 @@ function buildScene(asset){
       if(index>=0)actions[index].reset().play();
     }
     if(index>=0)mixer.setTime(t*c.tempo/100);
+    // Offset the evaluated animation, restoring it before each subsequent sample.
+    for(const key of c.poses||[]){
+      const node=rig[key.joint];
+      if(!node||node.name!==key.nodeName)throw Error('Rig changed. Relink the original model.');
+      restore.push({node,q:node.quaternion.clone(),p:node.position.clone(),s:node.scale.clone()});
+      const deg=Math.PI/180;
+      node.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(key.rx*deg,key.ry*deg,key.rz*deg,'XYZ')));
+      node.position.add(new THREE.Vector3(key.x,key.y,key.z));
+      node.scale.multiply(new THREE.Vector3(key.sx,key.sy,key.sz));
+    }
     const mood=expressions[c.expression];
     for(const m of morphs){
       let amount=0;
@@ -194,7 +218,7 @@ function buildScene(asset){
     floor.position.y=(asset.blank?-.79:-size.y*sc/2-.002)+c.lift/100;
     floor.visible=c.shadow&&!portrait;
     key.position.set(Math.sin(c.lightAngle*rad)*5,4,Math.cos(c.lightAngle*rad)*5);
-    key.intensity=c.keyPower/100*2.9;r.toneMappingExposure=c.exposure/100;
+    key.intensity=c.keyPower/100*3.3;r.toneMappingExposure=c.exposure/100*(portrait?1.19:1.08);
     eye=camera;
     if(c.liveShot&&asset.cameras?.length){
       const source=asset.cameras[0];
@@ -204,13 +228,16 @@ function buildScene(asset){
       shotLens.aspect=source.aspect;shotLens.fov=source.fov;shotLens.near=.0001;shotLens.far=1000;
       eye=shotLens;
     }
-    const dim=c.resolution===2?1536:896, width=Math.min(3072,Math.round(dim*eye.aspect));
+    const limit=Math.min(r.capabilities.maxTextureSize,4096);
+    const goal=c.renderSize?Math.ceil(c.renderSize/Math.max(1,eye.aspect)):(c.resolution===2?1728:1152);
+    const dim=Math.min(limit,Math.round(limit/Math.max(1,eye.aspect)),goal);
+    const width=Math.min(limit,Math.round(dim*eye.aspect));
     if(r.domElement.width!==width||r.domElement.height!==dim)r.setSize(width,dim,false);
     eye.zoom=c.dolly/100;eye.updateProjectionMatrix();
     r.render(scene,eye);
     return r.domElement;
   }
-  return {draw,names,bones,portrait,pick,meshes:originals.map(x=>({name:x.name,color:'#'+(x.mat?.color?.getHexString()||'ffffff'),metal:x.mat?.metalness??0,rough:x.mat?.roughness??.6})),triangles:Math.round(triangles),morphs:new Set(morphs.map(m=>m.key)).size,
+  return {draw,names,bones,portrait,pick,rig:rig.map(o=>({name:o.name,bone:!!o.isBone})),meshes:originals.map(x=>({name:x.name,color:'#'+(x.mat?.color?.getHexString()||'ffffff'),metal:x.mat?.metalness??0,rough:x.mat?.roughness??.6})),triangles:Math.round(triangles),morphs:new Set(morphs.map(m=>m.key)).size,
     duration:Math.max(3,...asset.animations.map(a=>a.duration)),source:asset};
 }
 

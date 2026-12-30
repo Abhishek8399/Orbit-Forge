@@ -13,42 +13,49 @@
  <div class="brand"><svg viewBox="0 0 36 36" width="34" height="34" fill="none" aria-hidden="true"><circle cx="18" cy="18" r="11.4" stroke="currentColor" stroke-width="2.5"/><ellipse rx="18" ry="5.2" cx="18" cy="18" transform="rotate(-38 18 18)" stroke="currentColor" stroke-width="1.9"/><circle cx="27.5" cy="10" r="3" fill="currentColor"/></svg>Orbit Forge</div>
  <div class="project"><h1 id="project">New edit</h1><span id="state">Local project</span></div>
  <div id="spaces" role="group" aria-label="Workspace">
-  <button id="cutRoom" aria-pressed="true">Edit</button>
-  <button id="sceneRoom" aria-pressed="false">Scene</button>
-  <button id="mixRoom" aria-pressed="false">Mixer</button>
+  <button data-icon="edit" id="cutRoom" aria-pressed="true">Edit</button>
+  <button data-icon="cube" id="sceneRoom" aria-pressed="false">Scene</button>
+  <button data-icon="mix" id="mixRoom" aria-pressed="false">Mixer</button>
  </div>
  <div class="actions">
  <button id="undo" title="Undo (Ctrl Z)" aria-label="Undo" data-icon="undo" disabled></button>
  <button id="redo" title="Redo (Ctrl Y)" aria-label="Redo" data-icon="redo" disabled></button>
  <button id="save" data-icon="save">Save edit</button>
- <button id="review" data-icon="check">Review</button>
+ <button id="collect" title="Collect a portable project with media" aria-label="Collect project with media" data-icon="package"></button>
+  <button id="review" data-icon="check">Review</button>
  <button class="primary" id="export" data-icon="export">Export</button>
  </div>
 </header>
 <main id="work">
  <section class="media">
- <div class="bar"><h2 id="libraryTitle">Media</h2><button id="add" data-icon="plus">Import</button></div>
- <input id="files" type="file" multiple hidden accept="video/*,audio/*,image/*,.json,.glb">
+ <div class="bar"><h2 id="libraryTitle">Media</h2><div class="actions"><button id="generate" title="Generate video with local LTX">LTX</button><button id="add" data-icon="plus">Import</button></div></div>
+ <input id="files" type="file" multiple hidden accept="video/*,audio/*,image/*,.json,.glb,.orbit">
  <div id="items"></div>
  <div class="footnote" id="info">Drop video, audio, images or a project here.</div>
  </section>
  <section class="studio" id="monitor" tabindex="-1">
-  <div class="bar"><span id="viewLabel">Program</span><div class="actions">
+  <div class="bar"><div class="actions monitorTools">
+   <button id="panMedia" data-icon="panLeft" aria-label="Toggle media panel" title="Toggle media panel" aria-pressed="true"></button>
+   <span id="viewLabel">Program</span>
+   <span id="frameSize"></span>
+   </div><div class="actions">
    <select aria-label="Canvas aspect ratio" id="format"><option value="16:9">16:9 · Wide</option><option value="9:16">9:16 · Reel</option><option value="1:1">1:1 · Square</option><option value="4:5">4:5 · Portrait</option></select>
    <button id="guide" data-icon="frame" aria-pressed="false" title="Toggle safe area" aria-label="Toggle safe area"></button>
+   <button id="focus" data-icon="expand" aria-label="Focus monitor" aria-pressed="false" title="Focus monitor (F)"></button>
+   <button id="panFields" data-icon="panRight" aria-label="Toggle inspector" title="Toggle inspector" aria-pressed="true"></button>
    <button id="still" data-icon="camera" title="Save current frame as PNG" aria-label="Save frame"></button>
   </div></div>
   <div id="stage"><div id="picture"><canvas width="1280" height="720" aria-label="Program preview"></canvas><div id="safe" hidden></div></div>
    <button id="empty" class="primary">Import your first clip</button>
   </div>
   <div class="transport">
-   <output id="now">00:00.00</output>
+   <div class="clock"><output id="now">00:00.00</output><span id="playFrame"></span></div>
    <div class="actions">
     <button id="back" data-icon="prev" title="Previous frame" aria-label="Previous frame"></button>
     <button class="play" id="play" title="Play or pause (Space)" aria-label="Play" data-icon="play"></button>
     <button id="forward" data-icon="next" title="Next frame" aria-label="Next frame"></button>
    </div>
-   <output id="length">00:00.00</output>
+   <div class="endTime"><button id="loop" aria-pressed="false" data-icon="loop" aria-label="Loop selected clip" title="Loop selected clip (L)"></button><output id="length">00:00.00</output></div>
   </div>
  </section>
  <aside><div class="bar"><h2 id="selected">Inspector</h2><span id="index"></span></div>
@@ -56,14 +63,15 @@
  </aside>
 </main>
 <section class="timeline" aria-label="Timeline">
+ <input type="range" min="100" max="480" value="256" aria-label="Timeline height" id="resizeTimeline" title="Drag to resize timeline">
  <div class="bar"><div class="actions">
   <button id="split" data-icon="cut" title="Split at playhead (S)">Split</button>
-  <button id="trimL" title="Trim before playhead (I)">Trim in</button>
-  <button id="trimR" title="Trim after playhead (O)">Trim out</button>
+  <button data-icon="trimL" id="trimL" title="Trim before playhead (I)">Trim in</button>
+  <button data-icon="trimR" id="trimR" title="Trim after playhead (O)">Trim out</button>
   <button id="earlier" data-icon="left" aria-label="Move clip earlier" title="Move earlier"></button>
   <button id="later" data-icon="right" aria-label="Move clip later" title="Move later"></button>
   <button id="remove" data-icon="trash" aria-label="Remove selected clip" title="Remove clip"></button>
- </div><div class="actions zoom"><span id="rate">24 fps</span><label>Zoom<input id="zoom" type="range" min="1" max="8" step=".25" value="1"></label></div></div>
+ </div><div class="actions zoom"><button id="clearSolo" hidden>Clear solo</button><span id="rate">24 fps</span><button id="fit" title="Fit timeline">Fit</button><label>Zoom<input id="zoom" type="range" min="1" max="8" step=".25" value="1"></label></div></div>
  <div id="tracks">
   <div class="labels"><div id="count">0 clips</div><div data-icon="video">Picture</div><div data-icon="text">Titles</div><div data-icon="audio">Sound</div><div id="keyLabel">Keyframes</div><div id="mixLabels"></div></div>
   <div id="scroller"><div id="sequence">

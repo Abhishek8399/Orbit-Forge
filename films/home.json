@@ -1,29 +1,45 @@
 {
- "version": 2, "title": "पहली बारिश · First Rain", "width":1280,"height":720,"fps":24,"detail":24,
+ "version": 2, "title": "पहली बारिश · First Rain", "width":1920,"height":1080,"fps":24,"detail":36,
  "cast":{
-   "meera":{"style":"bun","skin":"#cb8054","shirt":"#c94933","trousers":"#223358","voice":"hf_alpha","language":"hi"},
-   "arun":{"style":"crop","skin":"#a35c3d","shirt":"#137e84","trousers":"#282942","voice":"hm_omega","language":"hi"}
+   "meera":{"style":"bun","skin":"#d68e64","eyes":"#347262","shirt":"#e84162","trousers":"#223358","voice":"hf_alpha","language":"hi"},
+   "arun":{"style":"crop","skin":"#ad633e","eyes":"#915225","shirt":"#008b99","trousers":"#282942","voice":"hm_omega","language":"hi"}
  },
  "sets":{
    "lane":{
-     "sky":{"top":"#5794c7","bottom":"#f9dec2","haze":0.009,"key":{"dir":[-3,4,5],"power":1.8,"color":"#ffe2bc"}},
+     "sky":{"top":"#228cde","bottom":"#c2ebfc","haze":0.002,"key":{"dir":[-3,4,5],"power":2.14,"color":"#ffefde"}},
      "objects":[
-       {"shape":"box","mat":"#809659","pos":[0,-0.16,0],"scale":[180,0.3,150]},
-       {"shape":"house","pos":[0,0,-3.1]},
+       {"shape":"box","mat":"#75b552","pos":[0,-0.16,0],"scale":[180,0.3,150]},
+       {"shape":"sphere","mat":"#6facc5","pos":[-13,-2,-22],"scale":[34,18,12]},
+       {"shape":"sphere","mat":"#518ea2","pos":[13,-1,-23],"scale":[38,16,13]},
+       {"shape":"sphere","mat":"#5baf85","pos":[-10,-1.76,-11],"scale":[25,12,8]},
+       {"shape":"sphere","mat":"#73bb92","pos":[7,-2.15,-14],"scale":[23,14,9]},
+       {"shape":"sphere","mat":"#f2fbff","pos":[-11,9.31,-20],"scale":[6.6,1.13,1.68]},
+       {"shape":"sphere","mat":"#f2fbff","pos":[-11.3,9.68,-20.13],"scale":[3.2,1.51,1.74]},
+       {"shape":"house","pos":[0,0,-3.1],"mat":"#ffc15a"},
        {"shape":"house","mat":"#629691","pos":[-7,0,-4.5]},
        {"shape":"house","mat":"#c88e7b","pos":[7.6,0,-3.6]},
        {"shape":"tree","pos":[3.46,0,-1.98]},
        {"shape":"tree","pos":[-3.7,0,-1.47]},
+       {"shape":"box","mat":"#fff5db","pos":[-8,0.33,0.72],"scale":[0.106,0.66,0.1],"bevel":0.1,"array":{"count":24,"step":[0.285,0,0]}},
+       {"shape":"box","mat":"#fff5db","pos":[1.38,0.33,0.72],"scale":[0.106,0.66,0.1],"bevel":0.1,"array":{"count":24,"step":[0.285,0,0]}},
+       {"shape":"box","mat":"#ffe4b5","pos":[-4.72,0.405,0.678],"scale":[6.62,0.088,0.048],"array":{"count":2,"step":[9.38,0,0]}},
+       {"shape":"sphere","mat":"#318b51","pos":[-6.35,0.31,-0.258],"scale":[1.01,0.81,0.993],"array":{"count":7,"step":[0.8,0,0]}},
+       {"shape":"sphere","mat":"#308449","pos":[1.73,0.31,-0.258],"scale":[1.01,0.81,0.993],"array":{"count":7,"step":[0.8,0,0]}},
        {"shape":"tree","pos":[-14,0,-7],"array":{"count":12,"step":[2.7,0,0]}},
        {"shape":"road","rot":[0,90,0],"pos":[-12,0,5.92],"array":{"count":3,"step":[12,0,0]}},
        {"shape":"box","pos":[0,0.018,-0.08],"scale":[1.44,0.036,1.45],"mat":"#b8aa9c"}
      ]
    },
    "room":{
-    "sky":{"top":"#5a819b","bottom":"#ffedd2","key":{"dir":[-4,5,4],"power":1.54,"color":"#ffe1b6"}},
+    "sky":{"top":"#5a819b","bottom":"#ffedd2","key":{"dir":[-4,5,4],"power":1.94,"color":"#fff0de"}},
     "objects":[
+     {"shape":"box","pos":[-2.33,2.81,-1.37],"scale":[1.76,0.045,0.055],"mat":"brass"},
+     {"shape":"box","pos":[-3.06,1.74,-1.328],"scale":[0.083,2.095,0.086],"mat":"#219999","bevel":0.3,"array":{"count":5,"step":[0.071,0,0.012]}},
+     {"shape":"box","pos":[-1.846,1.74,-1.31],"scale":[0.083,2.095,0.086],"mat":"#219999","bevel":0.3,"array":{"count":5,"step":[0.071,0,-0.012]}},
+     {"shape":"box","mat":"#f49922","pos":[0.54,0.682,-0.117],"scale":[0.356,0.385,0.19],"rot":[-13,0,-16],"bevel":0.28},
+     {"shape":"box","mat":"#e75864","pos":[-0.55,0.653,-0.112],"scale":[0.303,0.305,0.22],"rot":[-10,0,17],"bevel":0.22},
      {"shape":"box","pos":[0,-0.069,0],"scale":[14,0.114,10],"mat":"#b27c56"},
-     {"shape":"box","pos":[0,1.8,-1.64],"scale":[14,3.6,0.1],"mat":"#e4b680"},
+     {"shape":"box","pos":[0,1.8,-1.64],"scale":[14,3.6,0.1],"mat":"#f4ca94"},
      {"shape":"box","pos":[0,0.096,-1.56],"scale":[14,0.192,0.07],"mat":"#77472d"},
      {"shape":"box","pos":[0,0.135,-1.508],"scale":[14,0.033,0.055],"mat":"#c18e5b"},
      {"shape":"box","pos":[-0.25,0,0.45],"scale":[4.12,0.024,2.37],"mat":"#a44934","bevel":0.04},
@@ -53,8 +69,8 @@
  },
  "shots":[
   {"id":"street","beat":"The last bus is gone. Someone is waiting at the house.","set":"lane","seconds":2.5,
-   "camera":{"pos":[4.3,3.11,12.87],"target":[0,1.65,-0.46],"fov":31,"keys":[{"t":2.5,"pos":[2.69,2.76,11.21],"target":[0,1.54,-0.78]}]},
-   "objects":[{"shape":"car","mat":"#de4929","pos":[-7,0,4.33],"rot":[0,90,0],"keys":[{"t":2.5,"pos":[7,0,4.33],"ease":"linear"}]}],
+   "camera":{"pos":[5.2,3.3,15.76],"target":[0,1.65,-0.46],"fov":31,"keys":[{"t":2.5,"pos":[2.89,2.78,14.55],"target":[0,1.54,-0.78]}]},
+   "objects":[{"shape":"car","mat":"#ff4825","pos":[-7,0,4.33],"rot":[0,90,0],"keys":[{"t":2.5,"pos":[7,0,4.33],"ease":"linear"}]}],
    "effects":[{"kind":"swoosh","at":0.8,"pan":-0.25,"gain":0.14}]},
   {"id":"arrival","beat":"Arun runs to the gate.","set":"lane","seconds":2,
    "camera":{"pos":[1.33,1.41,4.74],"target":[0,0.93,-0.65],"fov":33,"keys":[{"t":2,"target":[0,0.94,0.42],"pos":[1.62,1.34,4.44]}]},
@@ -63,14 +79,14 @@
   {"id":"sit","beat":"Meera settles on the sofa and asks a question.","set":"room",
    "camera":{"pos":[1.44,1.41,4.36],"target":[0,0.97,0],"fov":30,"keys":[{"t":3.2,"pos":[1.12,1.3,4.12],"target":[0,0.88,0.02]}]},
    "people":[{"id":"meera","seat":"bench","action":"stand","face":"curious","cues":[{"t":0.34,"action":"sit"},{"t":1.35,"face":"warm"}],"look":[-0.31,1.4,2.8]}],
-   "dialogue":[{"at":1.15,"speaker":"meera","emotion":"warm","text":"बारिश की खुशबू आ रही है?"}],
+   "dialogue":[{"at":1.15,"speaker":"meera","emotion":"warm","mastering":"warm","text":"बारिश की खुशबू आ रही है?"}],
    "effects":[{"kind":"seat","at":1.05,"gain":0.18}]},
   {"id":"reply","beat":"Arun spots the first drops and replies.","set":"room",
    "camera":{"pos":[0.14,1.58,2.57],"target":[-0.866,1.47,0.656],"fov":25,"keys":[{"t":4,"pos":[0.04,1.55,2.42]}]},
    "people":[{"id":"arun","pos":[-0.866,0.018,0.656],"rot":[0,27,0],"action":"nod","face":"happy","look":[0.32,1.36,2.31]}],
-   "dialogue":[{"at":0.25,"speaker":"arun","emotion":"excited","text":"हाँ! चलो, कागज़ की नाव बनाते हैं।"}]},
+   "dialogue":[{"at":0.25,"speaker":"arun","emotion":"excited","mastering":"clear","text":"हाँ! चलो, कागज़ की नाव बनाते हैं।"}]},
   {"id":"smile","beat":"A quiet promise.","set":"room","camera":{"pos":[-0.63,1.34,1.74],"target":[0,1.235,0],"fov":25},
    "people":[{"id":"meera","seat":"bench","action":"sit","face":"happy","look":[-0.84,1.44,1.78]}],
-   "dialogue":[{"at":0.17,"speaker":"meera","language":"en","emotion":"warm","text":"Just like old times.","pause":0.36}]}
+   "dialogue":[{"at":0.17,"speaker":"meera","language":"en","emotion":"warm","mastering":"warm","text":"Just like old times.","pause":0.36}]}
  ]
 }

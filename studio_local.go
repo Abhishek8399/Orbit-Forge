@@ -11,17 +11,24 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 )
 
 // The interactive voice interface deliberately has no file, program or URL fields.
 type spokenLine struct {
-	Text, Voice, Emotion string
-	Pace                 float64
+	Text, Voice, Emotion, Mastering, Engine, Language string
+	Pace                                              float64
 }
 
 func studioVoice(line spokenLine) ([]byte, error) {
-	q, err := speechRequest(Actor{}, Line{Text: line.Text, Voice: line.Voice, Emotion: line.Emotion, Pace: line.Pace}, nil)
+	if line.Engine == "voicestudio" {
+		return localProfileSpeech(line)
+	}
+	if line.Engine != "" && line.Engine != "builtin" {
+		return nil, fmt.Errorf("unknown speech engine")
+	}
+	q, err := speechRequest(Actor{}, Line{Mastering: line.Mastering, Language: line.Language, Text: line.Text, Voice: line.Voice, Emotion: line.Emotion, Pace: line.Pace}, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -44,6 +51,8 @@ func studioVoice(line spokenLine) ([]byte, error) {
 
 func studioHandler(host, file string, synth func(spokenLine) ([]byte, error)) http.Handler {
 	gate := make(chan struct{}, 1)
+	var masters masterService
+	videoGate := make(chan struct{}, 1)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -60,7 +69,31 @@ func studioHandler(host, file string, synth func(spokenLine) ([]byte, error)) ht
 			http.ServeFile(w, r, file)
 			return
 		}
-		if r.Method != "POST" || r.URL.Path != "/voice" {
+		if r.Method == "POST" && r.URL.Path == "/retake" {
+			if r.Header.Get("Origin") != "http://"+host || r.Header.Get("X-Orbit-Request") != "retake" || r.Header.Get("Content-Type") != "application/json" {
+				http.Error(w, "Expected an in-app retake", http.StatusForbidden)
+				return
+			}
+			serveRetake(w, r, videoGate)
+			return
+		}
+		if r.Method == "POST" && (r.URL.Path == "/ltx/status" || r.URL.Path == "/ltx/generate") {
+			if r.Header.Get("Origin") != "http://"+host || r.Header.Get("X-Orbit-Request") != "ltx" || r.Header.Get("Content-Type") != "application/json" {
+				http.Error(w, "Expected an in-app video request", http.StatusForbidden)
+				return
+			}
+			serveLTX(w, r, videoGate)
+			return
+		}
+		if r.Method == "POST" && strings.HasPrefix(r.URL.Path, "/master/") {
+			if r.Header.Get("Origin") != "http://"+host || r.Header.Get("X-Orbit-Request") != "master" {
+				http.Error(w, "Expected an in-app export", http.StatusForbidden)
+				return
+			}
+			masters.handle(w, r)
+			return
+		}
+		if r.Method != "POST" || (r.URL.Path != "/voice" && r.URL.Path != "/voice/profiles") {
 			http.NotFound(w, r)
 			return
 		}
@@ -80,6 +113,18 @@ func studioHandler(host, file string, synth func(spokenLine) ([]byte, error)) ht
 			defer func() { <-gate }()
 		default:
 			http.Error(w, "Studio is generating a line. Try again shortly.", http.StatusTooManyRequests)
+			return
+		}
+		if r.URL.Path == "/voice/profiles" {
+			voices, err := localProfiles()
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadGateway)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			if err = json.NewEncoder(w).Encode(voices); err != nil {
+				return
+			}
 			return
 		}
 		pcm, err := synth(line)

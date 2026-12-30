@@ -1,11 +1,17 @@
 // Independent cue players allow overlapping takes, even when they share a file.
 const lanes=['Overlay','Voice','Sound'];
 const cuePlayers=new Map();
-let focusCue='',mixTab='Tracks',voiceDraft={text:'',voice:'hf_alpha',emotion:'warm',pace:1},voiceBusy=false;
+let focusCue='',mixTab='Tracks',voiceDraft={text:'',voice:'hf_alpha',emotion:'warm',pace:1,mastering:'studio'},voiceBusy=false;
+let externalVoices=[],useProfile=false,profileName='default',profileLanguage='hi',audition;
+async function voiceRequest(endpoint,payload){
+  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Orbit-Request':'voice'},body:JSON.stringify(payload)});
+  if(!response.ok)throw Error(await response.text());return response;
+}
 const cues=()=>project.cues||[];
 const focusTrack=()=>cues().find(t=>t.id===focusCue);
 const atPlayhead=t=>pos>=t.start&&pos<t.start+t.length;
-const laneGain=t=>t.muted||cues().some(x=>x.solo)&&!t.solo?0:t.gain/100;
+const anySolo=()=>cues().some(t=>t.solo&&!t.muted&&t.start<total());
+const laneGain=t=>t.muted||anySolo()&&!t.solo?0:t.gain/100;
 function checkStudioData(p){
   if(!Array.isArray(p?.clips))throw Error('Missing project clips.');
   for(const c of p.clips){
@@ -29,13 +35,17 @@ async function loadStems(layers){
   }
 }
 function stopMix(){for(const player of cuePlayers.values())player.el.pause()}
-function fadeLevel(t){return t.fade?clamp(Math.min(pos-t.start,t.start+t.length-pos)/t.fade,0,1):1}
+function fadeLevel(t,when=pos){
+  const at=t.source+when-t.start;
+  return t.fade?clamp(Math.min(at-(t.fadeIn??t.source),(t.fadeOut??t.source+t.length)-at)/t.fade,0,1):1;
+}
 function syncMix(c,local,active){
-  const solo=cues().some(x=>x.solo);
-  if(c&&c.dialogueGain!==undefined&&library.get('Dialogue.wav')?.stem){
-    active.delete(c.name);
-    active.set('Dialogue.wav',[c.in+local,c.gain*c.dialogueGain/10000]);
-    active.set('Effects.wav',[c.in+local,c.gain*c.effectsGain/10000]);
+  const solo=anySolo();
+  if(c&&c.dialogueGain!==undefined&&library.get((c.stemPrefix||'')+'Dialogue.wav')?.stem){
+    // Keep the picture advancing even though the separate stems supply its sound.
+    active.set(c.name,[c.in+local,0]);
+    active.set((c.stemPrefix||'')+'Dialogue.wav',[c.in+local,c.gain*c.dialogueGain/10000]);
+    active.set((c.stemPrefix||'')+'Effects.wav',[c.in+local,c.gain*c.effectsGain/10000]);
   }
   if(solo)for(const pair of active.values())pair[1]=0;
   for(const [id,p] of cuePlayers){
@@ -51,7 +61,7 @@ function syncMix(c,local,active){
     if(!p){
       const media=el(a.kind==='sound'?'audio':'video');
       media.playsInline=true;media.preload='auto';media.onseeked=paint;media.onloadeddata=paint;media.src=a.url;
-      p={el:media,name:t.name};cuePlayers.set(t.id,p);
+      p={el:media,name:t.name,kind:a.kind};cuePlayers.set(t.id,p);
     }
     const media=p.el,time=t.source+pos-t.start;
     if(time>=a.duration){media.pause();continue}
@@ -97,8 +107,12 @@ function addMixAsset(a,kind,at=pos){
 }
 function splitCue(t){
   if(!t||pos-t.start<frame()||t.start+t.length-pos<frame())return notify('Place the playhead inside this layer.',true);
-  remember();const d=pos-t.start;focusCue=crypto.randomUUID();
-  project.cues.push({...t,id:focusCue,start:pos,source:t.source+d,length:t.length-d});t.length=d;refresh();
+  const rate=t.lane==='Overlay'?project.fps:48000;
+  const d=Math.round((pos-t.start)*rate)/rate;
+  if(d<=0||d>=t.length)return;
+  remember();focusCue=crypto.randomUUID();
+  t.fadeIn??=t.source;t.fadeOut??=t.source+t.length;
+  project.cues.push({...t,id:focusCue,start:t.start+d,source:t.source+d,length:t.length-d});t.length=d;refresh();
 }
 function cueButton(t,row){
   const b=button('',()=>{},'cue '+t.lane.toLowerCase());
@@ -145,11 +159,18 @@ function mixTimeline(){
   const root=$('mixRows'),labels=$('mixLabels');root.replaceChildren();labels.replaceChildren();
   if(workspace!=='Mixer')return;
   for(const lane of lanes){
-    const row=el('div',undefined,'trackRow');
-    const added=cues().filter(t=>t.lane===lane&&t.start<total());
-    labels.append(el('div',lane));root.append(row);
-    if(!added.length)row.append(el('small',lane==='Voice'?'Generate or import a voiceover':lane==='Sound'?'Add audio from Media':'Add video or a photo'));
-    for(const cue of added)cueButton(cue,row);
+    const rows=[];
+    function newRow(){
+      const row=el('div',undefined,'trackRow');
+      labels.append(el('div',lane+(rows.length?' '+(rows.length+1):'')));root.append(row);
+      rows.push({row,end:0});return rows.at(-1);
+    }
+    const added=cues().filter(t=>t.lane===lane&&t.start<total()).sort((a,b)=>a.start-b.start);
+    if(!added.length)newRow().row.append(el('small',lane==='Voice'?'Generate or import a voiceover':lane==='Sound'?'Add audio from Media':'Add video or a photo'));
+    for(const cue of added){
+      const slot=rows.find(r=>r.end<=cue.start+.00001)||newRow();
+      cueButton(cue,slot.row);slot.end=cue.start+cue.length;
+    }
   }
 }
 function mixControls(root,tabs,c){
@@ -160,6 +181,10 @@ function mixControls(root,tabs,c){
   if(!c){root.append(el('p','Start with a picture clip or create a scene.'));return}
   const update=()=>{sync(locate(pos));paint();timeline()};
   if(mixTab==='Voice'){voicePanel(root);return}
+  const outside=cues().filter(t=>t.start>=total());
+  for(const cue of outside)root.append(button('Restore '+cue.name+' to cut',()=>{
+    remember();cue.start=Math.max(0,total()-cue.length);cue.length=Math.min(total(),cue.length);focusCue=cue.id;refresh();
+  }));
   if(mixTab==='Levels'){
     root.append(el('h3','Clip mix'));
     field(root,c,'gain',controls.Audio.gain,update);
@@ -197,39 +222,78 @@ function mixControls(root,tabs,c){
 }
 function voicePanel(root){
   const available=hostReady||location.hostname==='127.0.0.1'&&location.protocol==='http:';
+  const local=!hostReady&&available;
+  if(local){
+    const choice=el('select');choice.ariaLabel='Speech engine';
+    choice.append(new Option('Built-in · Offline','local'),new Option('VoiceStudio · Local profiles','profiles'));
+    choice.value=useProfile?'profiles':'local';
+    choice.onchange=()=>{useProfile=choice.value==='profiles';inspector()};
+    root.append(choice);
+  }
+  if(useProfile&&local){
+    root.append(el('p','Use a profile you have permission to use. Requests go to VoiceStudio on this computer. Check its active model and license.'),button('Load local profiles',async()=>{
+      try{
+        externalVoices=await (await voiceRequest('/voice/profiles',{})).json();
+        profileName=externalVoices[0].voice_id;inspector();notify('Loaded '+externalVoices.length+' VoiceStudio profiles.');
+      }catch(e){fail(e)}
+    }));
+  }
   const input=el('textarea');input.ariaLabel='Voiceover text';input.placeholder='Write a line in Hindi or English';input.rows=3;
   input.maxLength=500;input.value=voiceDraft.text;input.oninput=()=>voiceDraft.text=input.value;root.append(input);
   const select=el('select');select.ariaLabel='Voice';
   for(const id of 'hf_alpha hf_beta hm_omega hm_psi af_heart af_bella af_sarah am_michael am_adam am_echo bf_emma bm_george'.split(' ')){
     const name=id.split('_')[1];select.append(new Option(({h:'Hindi',a:'English US',b:'English UK'})[id[0]]+' · '+name[0].toUpperCase()+name.slice(1),id));
   }
-  select.value=voiceDraft.voice;select.onchange=()=>voiceDraft.voice=select.value;root.append(select);
+  if(local&&useProfile){
+    select.replaceChildren();
+    for(const v of externalVoices)select.append(new Option(v.name,v.voice_id));
+    select.value=profileName;select.onchange=()=>profileName=select.value;
+    const language=el('select');language.ariaLabel='Speech language';
+    language.append(new Option('Hindi','hi'),new Option('English','en'));
+    language.value=profileLanguage;language.onchange=()=>profileLanguage=language.value;
+    root.append(select,language);
+  }else{select.value=voiceDraft.voice;select.onchange=()=>voiceDraft.voice=select.value;root.append(select)}
   const emotion=el('select');emotion.ariaLabel='Delivery';
   for(const mood of ['warm','neutral','happy','excited','calm','sad','angry','urgent','afraid','surprised','curious','whisper'])emotion.append(new Option(mood[0].toUpperCase()+mood.slice(1),mood));
-  emotion.value=voiceDraft.emotion;emotion.onchange=()=>voiceDraft.emotion=emotion.value;root.append(emotion);
+  emotion.value=voiceDraft.emotion;emotion.onchange=()=>voiceDraft.emotion=emotion.value;if(!useProfile)root.append(emotion);
+  const preset=el('select');preset.ariaLabel='Voice mastering';
+  for(const [id,name] of [['studio','Studio · Balanced'],['warm','Warm · Storytelling'],['clear','Clear · Dialogue'],['raw','Raw · Bypass']])preset.append(new Option(name,id));
+  preset.value=voiceDraft.mastering;preset.onchange=()=>voiceDraft.mastering=preset.value;
+  root.append(el('h3','VoiceStudio mastering'),preset);
   const speed=el('input');speed.type='range';speed.min=.75;speed.max=1.3;speed.step=.05;speed.value=voiceDraft.pace;
   const label=el('label','Pace'),output=el('output',voiceDraft.pace+'×');label.append(output,speed);
   speed.oninput=()=>{voiceDraft.pace=+speed.value;output.textContent=speed.value+'×'};root.append(label);
-  const make=button(voiceBusy?'Generating…':'Generate at playhead',async()=>{
+  const synthesize=async preview=>{
+    if(voiceBusy)return;
     if(!voiceDraft.text.trim())return notify('Write a line to speak.',true);
     const request={...voiceDraft},start=pos,dest=project;
+    if(local&&useProfile)Object.assign(request,{engine:'voicestudio',voice:profileName,language:profileLanguage,emotion:''});
+    audition?.el.pause();
     pause();voiceBusy=true;make.disabled=true;make.textContent='Generating…';notify('Creating the voiceover on this computer…');
     try{
       let blob;
       if(hostReady){
         const r=await tool('orbit_voice',{session,...request});blob=new Blob([bytes64(r.wav)],{type:'audio/wav'});
       }else{
-        const response=await fetch('/voice',{method:'POST',headers:{'Content-Type':'application/json','X-Orbit-Request':'voice'},body:JSON.stringify(request)});
-        if(!response.ok)throw Error(await response.text());blob=await response.blob();
+        blob=await (await voiceRequest('/voice',request)).blob();
       }
       const name='Voice-'+crypto.randomUUID().slice(0,8)+'.wav';
       const a=await loadAsset(name,blob,'sound');a.take=blob;
-      if(dest===project&&!busy)addMixAsset(a,'Voice',start);
+      if(preview){
+        audition=a;mediaList();await a.el.play();notify('Audition · '+request.mastering+' · '+fmt(a.duration));
+      }else if(dest===project&&!busy)addMixAsset(a,'Voice',start);
       else{mediaList();notify('The new voice is ready in Media.')}
     }catch(e){fail(e)}
     finally{voiceBusy=false;if(workspace==='Mixer')inspector()}
-  },'primary');
-  make.disabled=voiceBusy||!available;root.append(make);
+  };
+  const make=button(voiceBusy?'Generating…':'Generate at playhead',()=>synthesize(false),'primary');
+  const listen=button('Audition voice',()=>synthesize(true));
+  make.disabled=listen.disabled=voiceBusy||!available||local&&useProfile&&!externalVoices.length;
+  root.append(listen,make);
+  if(audition&&library.get(audition.name)===audition){
+    audition.el.controls=true;audition.el.style.width='100%';
+    root.append(audition.el,button('Insert audition at playhead',()=>{audition.el.pause();addMixAsset(audition,'Voice',pos)}));
+  }
   if(!available)root.append(el('p','Start Open-Studio.cmd from the Windows package to enable local synthesis. You can also import a recording.'));
   root.append(button('Import recording',()=>$('files').click()));
   for(const a of library.values())if(a.take)root.append(button('Save '+a.name,()=>download(a.take,a.name)));

@@ -1,30 +1,69 @@
-# Orbit Forge
+# Orbit Forge Studio
 
-**Write a scene once. Render images, animation and editable 3D models on your computer.**
+**Turn a script into an animated film on your own computer.** Build and pose a 3D scene, generate Hindi or English dialogue, edit the cut, and export an MP4 or an animated GLB. The Windows app includes its own editor, renderer and offline speech engine.
 
-**[Download Orbit Forge Studio for Windows x64](https://github.com/Abhishek8399/Orbit-Forge/releases/download/v2.0.0-preview.2/Orbit-Forge-Studio-Windows.zip)** · [All downloads and checksums](https://github.com/Abhishek8399/Orbit-Forge/releases/tag/v2.0.0-preview.2)
+**[Download Preview 3 for Windows x64](https://github.com/Abhishek8399/Orbit-Forge/releases/download/v2.0.0-preview.3/Orbit-Forge-Studio-Windows.zip)** · [Claude Desktop extension](https://github.com/Abhishek8399/Orbit-Forge/releases/download/v2.0.0-preview.3/Orbit-Forge.mcpb) · [Checksums](https://github.com/Abhishek8399/Orbit-Forge/releases/download/v2.0.0-preview.3/SHA256SUMS.txt) · [All release files](https://github.com/Abhishek8399/Orbit-Forge/releases/tag/v2.0.0-preview.3)
 
-Extract the ZIP and launch **Open-Studio.cmd** for the complete local editor with voice generation. To try the editor without launching an executable, open **Orbit-Studio.html**. The **Edit**, **Scene** and **Mixer** workspaces share a single timeline and undo history.
+![Orbit Forge timeline with six shots, voice waveforms and the 3D portrait inspector](gallery/cut-room.png)
 
-![Orbit Forge Scene workspace with editable geometry and material controls](gallery/scene.png)
+## Start here
 
-Choose **Scene → New scene** to build with seven mesh primitives. Move the playhead between keyframes and edit a transform for live animation. Choose **Mixer → Voice** for Hindi or English narration. The renderer and editing workspaces run inside Orbit Forge without a separate modeling or video application.
+1. Download the **Windows ZIP** above. GitHub’s **Code → Download ZIP** contains source files and requires a build. The Windows preview is unsigned. Compare `Get-FileHash .\Orbit-Forge-Studio-Windows.zip -Algorithm SHA256` with the release checksum before opening it.
+2. Extract the **whole** archive to a short, writable path. Open the folder containing **Open-Studio.cmd**. Keep the executable, `studio-pack`, HTML and media together.
+3. Double-click **Open-Studio.cmd**. Keep the terminal open. If the browser stays closed, open the printed loopback address in Edge or Chrome. Press **Space** to play. Use **Ctrl+C** in the terminal when finished.
+4. Try one edit. Select **Arrival**, press **S** inside the shot, then **Ctrl+Z**. Open **Mixer → Voice**, audition a line, insert it and listen. Choose **Collect project** for a portable `.orbit` file. Open **Review**, resolve the warnings and choose **Export → Render master** for a frame-stepped MP4.
 
-The **2.0 preview** adds an interactive video and 3D editor, an MCP Apps connector, a multi-shot film compiler, local Hindi and English speech, a GPU rasterizer and native stereo MP4 delivery. The original Go CPU renderer and scene commands still work. The optional Windows studio pack supplies offline speech and GPU support.
+The full app targets Windows x64. Use WebGL 2 for interactive 3D, OpenGL 3.3 for GPU film rendering and Windows Media Foundation for native MP4. Run `.\orbitforge.exe doctor` from the extracted folder for a capability report. The CPU renderer can produce stills and frame sequences without GPU acceleration.
 
-![Orbit Forge Cut Room showing a detailed 3D portrait, six shots, controls and a sound waveform](gallery/cut-room.png)
+## Choose how to work with Claude
 
-**Start with [the Studio guide](STUDIO.md).** Watch [the Hindi portrait](gallery/portrait.mp4) or [First Rain](gallery/first-rain.mp4). The [five-shot source project](films/home.json) demonstrates set reuse, standing, sitting, camera changes, dialogue and sound effects.
+| Where you start | What to do | What you can use |
+| --- | --- | --- |
+| **Claude Code** | Start the session in the extracted folder or the repository root. [CLAUDE.md](CLAUDE.md) gives the local workflow. Grant command access only where appropriate. | Write and validate JSON, build scenes, generate voice, render films and export models. A checkout needs a [source build](STUDIO.md#build-from-source). |
+| **Claude Desktop** | Install the included `Orbit-Forge.mcpb` in a compatible Windows client. Follow [Open inside Claude](STUDIO.md#open-inside-claude). | Open an interactive timeline and apply acknowledged edits. The host controls extension availability and permissions. |
+| **Local Studio** | Run `Open-Studio.cmd`. | Full local editor, voice generation, shot retakes, MP4 masters and optional LTX video generation. |
+| **Standalone HTML or web chat** | Open `Orbit-Studio.html` locally to edit the demo. In chat, share only the relevant JSON or a review image. | The HTML works offline with embedded or imported media. A text-only chat can prepare a project for you to run locally. |
+
+Claude Code reads [project instructions](https://code.claude.com/docs/en/memory) when opening the project. A separate Desktop chat uses the enabled extension. Choose a prompt for your setup.
+
+**Claude Code**
+
+> Make a four-second shot based on films/sky-harbor.json. Change the balloon to indigo and have the pilot raise the beacon earlier. Keep the original. Run the checks, show me a storyboard and a short preview, and export the animated launch GLB. Wait for my review before the full render.
+
+**Claude Desktop**
+
+> Open the Orbit Forge editor. Select Arrival in the sample film and add the caption बारिश आ गई. Confirm each edit through orbit_status, then pause so I can review the frame.
+
+## Pick the right starting point
+
+| Goal | Start here | Deliverable |
+| --- | --- | --- |
+| Tell a story with recurring people, sets, dialogue and subtitles | [First Rain](films/home.json) and [Direct a film](STUDIO.md#direct-a-film) | Film JSON, preview, MP4, SRT and audio stems |
+| Animate a wrist, attach a prop or move the camera | [Sky Harbor](films/sky-harbor.json) and [custom performance](STUDIO.md#create-a-custom-performance) | Keyed 3D shot and animated GLB |
+| Model an object or export a transparent image | [Scene format](SCENE.md) and [examples](#learn-from-the-examples) | PNG passes, GLB or silent animation |
+| Edit a vertical short or import a face | [Timeline and portrait guide](STUDIO.md#watch-the-first-edit) | Edited master and portable project |
+| Make narration or improve a recording | [Mixer](STUDIO.md#mixer), [Hindi example](films/voice.json) and [VoiceStudio filter](studio/voicestudio/README.md) | Raw, Studio, Warm or Clear WAV |
+| Generate a new video clip from a prompt or a frame | **Edit → LTX** in the local launcher and [LTX setup](studio/ltx/README.md) | A video take with audio. Keep the native project for editable geometry. |
+
+![Scene workspace with editable geometry, materials and animation controls](gallery/scene.png)
+
+[Watch First Rain](gallery/first-rain.mp4) · [Hindi portrait](gallery/portrait.mp4) · [Sky Harbor at 1440p](https://github.com/Abhishek8399/Orbit-Forge/releases/download/v2.0.0-preview.3/Sky-Harbor-QHD.mp4) · [Animated Sky Harbor GLB](https://github.com/Abhishek8399/Orbit-Forge/releases/download/v2.0.0-preview.3/Sky-Harbor.glb)
+
+### What ships in Preview 3
+
+Native 3D, built-in narration and voice finishing work without a paid account or a separate modeling application. Optional VoiceStudio profiles require a running local service and permission to use that voice. Optional LTX-2.5 inference requires additional software, compatible hardware and roughly 66 GiB of separately licensed model files. No model download starts when you open Studio.
+
+This is a developer preview. The [verification report](VALIDATION.md) distinguishes the rendered examples from short 4K encoder tests, a lightweight ten-minute timeline, and simulated integrations. Real LTX inference and a signed-in Claude Desktop session still need hardware and host verification. For known problems and recovery, see [Troubleshooting](STUDIO.md#troubleshooting).
 
 ## Original single-scene renderer
 
 ![Tavi, a small amber robot waving at a ringed planet](gallery/tavi.png)
 
-[Windows x64 portable build](downloads/orbitforge-windows-x64.zip) · [SHA-256](downloads/SHA256SUMS) · [Watch the robot](gallery/hello.mp4) · [Animated GLB](gallery/hello.glb) · [Vertical rocket launch](gallery/launch-short.mp4)
+[Legacy Windows x64 build](https://github.com/Abhishek8399/Orbit-Forge/raw/v2.0.0-preview.3/downloads/orbitforge-windows-x64.zip) · [SHA-256](https://github.com/Abhishek8399/Orbit-Forge/blob/v2.0.0-preview.3/downloads/SHA256SUMS) · [Watch the robot](gallery/hello.mp4) · [Animated GLB](gallery/hello.glb) · [Vertical rocket launch](gallery/launch-short.mp4)
 
-## Start on Windows with the version 1 download
+### Run a single scene
 
-Extract the portable ZIP to a writable folder. Open PowerShell in that folder. No administrator rights, paid service, graphics driver setup or package manager is required to run the portable build. The downloadable executable is unsigned. Verify its archive against the checksum or build it yourself from source.
+The following commands work in the extracted Studio folder as well as the older standalone renderer. Open PowerShell there. The legacy build only covers the original single-scene commands. Use Preview 3 for film, editor and narration workflows.
 
 ```powershell
 .\orbitforge.exe catalog
@@ -36,9 +75,7 @@ Extract the portable ZIP to a writable folder. Open PowerShell in that folder. N
 
 The last command renders 120 frames. Start with a small preview on a laptop. Creation is local, outputs never replace existing files and each successful operation prints a short JSON result. A copy of the executable alone can unpack the bundled scenes with `orbitforge.exe init my-project`. Use a new directory name.
 
-## Use it with Claude
-
-Give a local coding assistant access to the extracted folder and the ability to run the program. [CLAUDE.md](CLAUDE.md) is a short command reference. The engine works independently of any assistant. A hosted chat without local command access can still write JSON for you to save locally.
+### Example prompt for a silent short
 
 > Create a 5-second vertical 3D short with Orbit Forge. Use a teal robot that notices the camera, waves and looks surprised. Start from examples/robot.json and save my version separately. Frame the hands as well as the head. Check a four-panel preview and fix any clipping. Return a silent MP4 and animated GLB. Keep the engine code unchanged.
 
@@ -94,9 +131,11 @@ Use a supported Go toolchain compatible with Go 1.22 or later. There are no thir
 ```powershell
 go test -count=1 ./...
 go vet ./...
-go build -trimpath -buildvcs=false -o bin/orbitforge.exe .
-.\bin\orbitforge.exe check examples\launch.json
+go build -trimpath -buildvcs=false -o bin/orbitforge-studio.exe .
+.\bin\orbitforge-studio.exe check examples\launch.json
 ```
+
+For the speech and GPU pack, local launcher, optional LTX and connector, follow the [Windows Studio build](STUDIO.md#build-from-source). The Go build alone gives you the engine and embedded editor code.
 
 On Linux or macOS, use `go build -trimpath -buildvcs=false -o bin/orbitforge .` and run `./bin/orbitforge`. The renderer performs no network requests. Only open trusted scene and geometry files, especially when using large meshes or high sample counts.
 

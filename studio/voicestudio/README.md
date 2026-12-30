@@ -1,0 +1,7 @@
+# VoiceStudio speech filter
+
+This independent program includes modified code from [VoiceStudio](https://github.com/debpalash/VoiceStudio/blob/4b37b4c09926a29c7aadf6ba0092b45e30235863/backend/services/audio_dsp.py#L342-L518) by debpalash and contributors. Source revision `4b37b4c09926a29c7aadf6ba0092b45e30235863`. Upstream file SHA-256 `cf684428f24cfe4fbc27c3c0d2b0e42e951a47ef6f7587cc3e434cecbc0f209d`. See [LICENSE](LICENSE) for the GNU Affero General Public License v3. The complete modified source is [finish.py](finish.py), provided without warranty. Keep these files together, including in deployed copies.
+
+Changes on 2026-12-30 include adapting the speech leveler, moving window functions and look-ahead limiter to NumPy arrays, adding a linear-phase tone filter and three mastering profiles, and replacing tensor I/O with a standard input and output PCM interface. Run independently with Python 3.12 and NumPy. The Windows package supplies both. In a shell supporting binary redirection, run `python finish.py studio < mono48k.s16le > finished.s16le`. The raw format is little-endian signed PCM16, one channel at 48,000 Hz. For WAV files use Orbit Forge's voice finish command.
+
+No model weights, training data or hosted account are required by this filter. It does not create a speaker identity. If the program is modified and provided over a network, offer the corresponding source to remote users under the license terms.

@@ -57,18 +57,23 @@ void main(){
         }
     }
     float rough=props.x, metal=props.y;
-    vec3 ambient=mix(vec3(.16,.115,.10),vec3(.44,.49,.60),n.y*.5+.5);
+    vec3 ambient=mix(vec3(.21,.16,.15),vec3(.51,.61,.76),n.y*.5+.5);
+    float fill=max(dot(n,normalize(vec3(.73,.29,.62))),0.);
+    ambient+=vec3(.15,.19,.24)*fill;
     vec3 h=normalize(sun+v);
     float spec=pow(max(0.,dot(n,h)),mix(156.,6.,rough*rough));
     float rim=pow(1.-max(0.,dot(n,v)),3.)*max(0.,dot(n,normalize(vec3(.4,.6,-.7))));
-    vec3 c=base*(ambient+power*diffuse*visibility*.77)*(1.-.48*metal);
+    vec3 c=base*(ambient+power*diffuse*visibility*.79)*(1.-.48*metal);
     c+=power*visibility*spec*mix(vec3(.113),base,metal)*(1.-rough*.78);
-    c+=vec3(.45,.52,.62)*rim*.58 + base*props.z;
+    c+=vec3(.43,.64,.89)*rim*.76 + base*props.z;
     c+=mix(bottom,top,reflect(-v,n).y*.5+.5)*metal*.45*base;
     c=mix(c,bottom,1.-exp(-haze*distance(eye,worldPos)));
     vec3 excess=max(c-.69,vec3(0.));
     c=min(c,vec3(.69))+.31*(1.-1./(1.+excess/.31));
-    result=vec4(pow(max(c,vec3(0.)),vec3(1./2.2)),1.);
+    vec3 rgb=pow(max(c,vec3(0.)),vec3(1./2.2));
+    float luma=dot(rgb,vec3(.2126,.7152,.0722));
+    rgb=mix(vec3(luma),rgb,1.09);
+    result=vec4(clamp((rgb-.45)*1.055+.45,0.,1.),1.);
 }
 """
 main = ctx.program(vertex_shader=vert, fragment_shader=frag)

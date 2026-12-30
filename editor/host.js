@@ -17,7 +17,8 @@ async function tool(name,args={}){
 }
 async function applyAction(a){
   if(!a||typeof a.op!=='string'||busy)return false;
-  const n=a.value;
+  if(a.clipId&&chosen()?.id!==a.clipId)throw Error('Selection changed. Select the original clip before retrying.');
+  const n=a.op==='select'&&typeof a.value==='string'?project.clips.findIndex(c=>c.id===a.value):a.value;
   switch(a.op){
     case 'workspace':if(!['Edit','Scene','Mixer'].includes(n))throw Error('Unknown workspace.');changeSpace(n);break;
     case 'newScene':newScene();break;
@@ -30,7 +31,7 @@ async function applyAction(a){
         const bounds={x:[-2,2],y:[-2,2],z:[-2,2],rx:[-360,360],ry:[-360,360],rz:[-360,360],sx:[.01,3],sy:[.01,3],sz:[.01,3],rough:[0,1],metal:[0,1],glow:[0,2],taper:[-1.8,1.8],twist:[-360,360],bevel:[0,.49]};
         if(!Object.hasOwn(bounds,a.field)||!Number.isFinite(n)||n<bounds[a.field][0]||n>bounds[a.field][1])throw Error('Invalid part control or value.');
         remember();obj[a.field]=n;
-        if(obj.keys?.length)recordKey(obj,objectKeys,nowIn(chosen()));
+        if(obj.keys?.length)recordKey(obj,objectKeys,nowIn(chosen()),[a.field]);
       }
       refresh();break;
     }
@@ -65,7 +66,7 @@ async function applyAction(a){
       if(typeof type==='number'?typeof n!=='number'||!Number.isFinite(n)||n<type||n>max:
         Array.isArray(type)?!type.includes(n):typeof n!=='string'||n.length>500||type==='color'&&!/^#[\da-f]{6}$/i.test(n))throw Error('Invalid edit value.');
       remember();chosen()[a.field]=n;
-      if(chosen().keys?.length&&cameraKeys.includes(a.field))recordKey(chosen(),cameraKeys,nowIn(chosen()));
+      if(chosen().keys?.length&&cameraKeys.includes(a.field))recordKey(chosen(),cameraKeys,nowIn(chosen()),[a.field]);
       refresh();break;
     }
     default:throw Error('Unsupported edit operation.');
@@ -73,17 +74,31 @@ async function applyAction(a){
   notify('Claude applied '+(a.field||a.op));
   return true;
 }
+let pendingAck;
+async function acknowledge(){
+  if(!pendingAck)return;
+  await tool('orbit_ack',pendingAck);pendingAck=null;
+}
 async function syncClaude(){
   if(!hostReady||!session||syncing||busy||running)return;
   syncing=true;
   try{
+    await acknowledge();
     const state=await tool('orbit_pull',{session,after:revision});
     for(const entry of state.commands){
       if(entry.id<=revision)continue;
-      try{await applyAction(entry.action)}
-      catch(e){fail(e)}
-      revision=entry.id;
+      if(entry.id!==revision+1)throw Error('Missing edits. Reopen the editor.');
+      try{
+        if(!await applyAction(entry.action))throw Error('Editor busy.');
+        revision=entry.id;
+      }catch(e){
+        clearInterval(pollTimer);
+        pendingAck={session,id:entry.id,ok:false,clipId:chosen()?.id||''};await acknowledge();
+        throw Error('Edit '+entry.id+' stopped. '+e.message+' Resolve it and choose Activity → Sync Claude edits.');
+      }
+      pendingAck={session,id:entry.id,ok:true,clipId:chosen()?.id||''};await acknowledge();
     }
+    startPolling();
   }finally{syncing=false}
 }
 async function shareFrame(){
@@ -102,15 +117,17 @@ function bytes64(text){
 async function openProgram(data,blob){
   if(!blob)return;
   const name=data.name||'First Rain.mp4',a=await loadAsset(name,blob,'video');
+  const fps=data.fps||24,shots=data.shots||[{id:name,seconds:a.duration}];
+  const ranges=shotRanges(shots,fps,a.duration);
   project.film=data.film?clone(data.film):null;project.fps=data.fps||24;project.format=data.reel?'9:16':'16:9';
-  let cursor=0;
-  project.clips=(data.shots||[{id:name,seconds:a.duration}]).map((s,i)=>{
-    const next=Math.min(a.duration,cursor+s.seconds);
-    const c=blank(name,s.id.charAt(0).toUpperCase()+s.id.slice(1),cursor,next);
+  project.clips=shots.map(s=>{
+    const {start,end}=ranges.get(s.id);
+    const c=blank(name,s.id.charAt(0).toUpperCase()+s.id.slice(1),start,end);
+    c.shotStart=start;c.shotEnd=end;
     if(data.layers){c.dialogueGain=100;c.effectsGain=100}
     c.shot=s.id;if(data.reel)c.fit='Fill';
-    cursor=next;return c;
-  }).filter(c=>duration(c)>0);
+    return c;
+  });
   project.needsRender=false;
   selected=Math.min(2,project.clips.length-1);pos=offset(selected)+duration(chosen())*.52;
   refresh();notify('Loaded '+project.clips.length+' shots on the timeline.');
@@ -130,6 +147,7 @@ async function renderFromHost(){
   const btn=$('fields').querySelector('.primary');if(btn)btn.disabled=true;
   const version=JSON.stringify(project);
   try{
+    if(project.clips.some(c=>c.liveShot||c.surfaces?.length))throw Error('Switch live shots back to original footage before refreshing.');
     const state=await tool('orbit_preview',{session,film:project.film});
     notify('Rendering the new 3D preview…');
     for(let attempts=0;attempts<600;attempts++){
@@ -139,15 +157,12 @@ async function renderFromHost(){
       if(info.done){
         if(JSON.stringify(project)!==version)throw Error('The edit changed during rendering. Render again to apply the latest changes.');
         const blob=await fetchMedia(info);
-        remember();
-        const old=clone(project);
-        await openProgram({...info,film:old.film,name:'Take '+state.job+'.mp4'},blob);
-        const newShots=new Map(project.clips.map(c=>[c.shot,c]));
-        const ranges=new Map(old.clips.map(c=>[c.shot,c]));
-        if(ranges.size===old.clips.length&&old.clips.length===newShots.size&&old.clips.every(c=>newShots.has(c.shot))){
-          project.clips=old.clips.map(c=>({...c,name:newShots.get(c.shot).name,in:newShots.get(c.shot).in,out:newShots.get(c.shot).out}));
-          project.format=old.format;refresh();
-        }
+        const a=await loadAsset('Take '+state.job+'.mp4',blob,'video');
+        a.generated=true;
+        if(JSON.stringify(project)!==version)throw Error('Edit changed while fetching the take. Your edit was kept.');
+        const next=retarget(project,info,a);
+        remember();project=next;pos=Math.min(total(),pos);refresh();
+        thumbnails(a).catch(fail);
         notify('Rendered take loaded. Undo returns to your previous cut.');return;
       }
     }
@@ -155,6 +170,10 @@ async function renderFromHost(){
   }finally{busy=false;if(btn)btn.disabled=false}
 }
 let pollTimer;
+function startPolling(){
+  clearInterval(pollTimer);
+  pollTimer=setInterval(()=>syncClaude().catch(e=>{clearInterval(pollTimer);fail(e)}),2200);
+}
 async function connect(){
   window.addEventListener('message',async event=>{
     if(event.source!==window.parent||hostSource&&event.origin!==hostSource)return;
@@ -168,15 +187,14 @@ async function connect(){
     if(msg.method==='ui/notifications/tool-result'){
       const data=msg.params?.structuredContent;
       if(!data?.session||data.session===session)return;
-      session=data.session;revision=0;
+      session=data.session;revision=0;pendingAck=null;
       try{
         if(data.size&&!dirty){
           const payload=await tool('orbit_project',{session});
           await openProgram({...data,film:payload.film},await fetchMedia(data));
         }
         $('connection').textContent='Claude connected';
-        clearInterval(pollTimer);
-        pollTimer=setInterval(()=>syncClaude().catch(e=>{clearInterval(pollTimer);fail(e)}),2200);
+        startPolling();
       }catch(e){fail(e)}
     }
     if(msg.method==='ui/resource-teardown'){
@@ -195,6 +213,10 @@ async function connect(){
   send({method:'ui/notifications/size-changed',params:{height:Math.max(700,document.documentElement.scrollHeight)}});
 }
 async function bootEditor(){
+  if(boot.companion){
+    refresh();$('empty').textContent='Open '+boot.companion;
+    notify('Select the companion .orbit file to edit this film from disk.');return;
+  }
   if(boot.reel)project.format='9:16';
   refresh();
   if(boot.media){
@@ -216,4 +238,4 @@ async function bootEditor(){
   }else if(!boot.shots&&!chosen()&&window.parent!==window)await connect();
   else if(!chosen())notify('Import media to start a new edit.');
 }
-bootEditor().catch(fail);
+bootEditor().catch(e=>{if(!chosen())refresh();fail(e)});
