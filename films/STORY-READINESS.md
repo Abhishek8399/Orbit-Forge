@@ -1,0 +1,32 @@
+# From one posed driver to reusable scenes
+
+**Next proof.** Keep Avir and the script fixed. Move the steering column, change its radius and adjust the seat using only scene data. Render the approach, grasp, turn and release. Repeat with a shorter adult with different arm lengths. The fingertips must follow the rim while the hips and feet stay supported. An unreachable target should produce a specific diagnostic before a long render.
+
+The 45-page character reference adds an introduction and pages 32–45. The earlier 30 pages have the same extracted text on pages 2–31. The new sections give us a way to measure reuse, including a script the engine developers have never seen. The following changes are proposals. The [night shot](AVIR.md#one-matched-night-driving-shot) is the current visual baseline.
+
+## What the engine actually does
+
+| Area | Evidence today | Limitation that affects a new story |
+| --- | --- | --- |
+| People | [GLB import](../skin_import.go), [weighted pose and face animation](../skin.go), 27 joints and 30 morph channels on Avir | One bone per digit. The driving variant bakes in finger curvature. Rotating a wrist cannot open that grip. The two Avir files represent one identity. |
+| Actions | [Procedural people](../human.go) have some gestures, a knee solver and restricted chair and sofa contact. [Driver authoring](../studio/driver.py) solves a particular pair of arm targets. | The imported character path in `Studio.character` rejects seat, travel, look and hold controls. The pose generator knows Avir's rest lengths and the cockpit dimensions. There is no general motion transfer or continuous collision proof. |
+| Places and objects | [World primitives](../world.go), [scene graphs](../scene.go) and [named sets and shots](../film.go) can compose a location. | A visible door needs an actual hinge, moving handle, clearance and open state to support the action “open”. A rendered road alone does not supply paths, traffic or foot contact. |
+| Film | [Shot assembly and dialogue](../film.go), [frame cache, estimates and review](../produce.go), [retakes](../retake.go) and the Hindi sample work at different levels of the existing pipeline. | The film checker samples actor positions and framing. It cannot certify fingertip contact, gait, wardrobe clearance, consistent props between shots or free-form script coverage. |
+
+## Decisions that prevent rework
+
+- **Character dimensions.** Pages 9 and 18 give different generic child heights. Use measurements on each saved character and treat age as a preset. Read actual rest transforms for reach. Keep the existing Avir asset in its current units so old films remain unchanged.
+- **Skeleton.** Share named human joints and expression controls across builds and ages. Use separate rig families for quadrupeds, birds and other anatomies. They can share goals such as moving to a point while using different gaits.
+- **Visual cost.** The current detailed driver contains 321,908 triangles across all parts, including hidden surfaces. Page 17 suggests 15,000–25,000 per hero and fewer than 300,000 visible per frame. Total mesh triangles and visible triangles are different measures. Preserve the close-up source. Benchmark a reduced mesh and distant variants against the same views before casting a crowd on Iris Xe.
+- **Truth in previews.** A polished still passes one visual check. Each action needs a moving test with changed targets. Any unsupported action, creature, item or place should be listed by script line before synthesis or rendering. An alternative shot can be offered explicitly.
+
+## Implementation order and exit tests
+
+1. **Measure and name contact points.** Add optional local coordinates, direction, size and limits to objects. Start with seat, floor, wheel and handle. Resolve to world space after parent motion. Keep the current film reader compatible. Test translated, rotated and differently sized targets and report impossible reach with actor, target, required length and available length.
+2. **Make hands and feet reusable.** Give the next human rig three articulated finger segments per digit, clavicles, forearm twist and toes. Retain the current rig as a supported simpler version. Blend a reach, a locked contact interval and a release over joint animation. Drive the solved targets from the runtime scene. Validate both hands from four angles and measure drift every frame. Start with 2 mm for rigid grips, 5 mm for planted feet, and report maximum penetration separately. These are proposed tolerances.
+3. **Prove movement across the cast.** Stage the stairs, handrail, door and chair sequence from page 32. Repeat with two stair layouts, opposite hinge sides, two seat heights and adult, child and elder proportions. Change data only. Reject stretched limbs and unreachable rail or handle heights. Preserve face, gaze, voice and wardrobe while the body moves.
+4. **Build places from usable pieces.** Give each prop size, collision bounds, grips, resting pose, state, source and licence. Give each location walkable surfaces, obstacles, entrances, light and ambience. Start with a house and road. Recombine the same doors, seats and lights for a shop or bus. For shared actions such as passing a cup, track one shared contact and transfer ownership once.
+5. **Separate story direction from rendering.** Resolve cast, set, action, style, dialogue and camera into a checked shot plan. Save position, facing, held objects, door state, clothes, time and weather across cuts. Derive acting beats from each recorded line. Emotion can affect body timing, expression, gaze and delivery together. Use the existing preview and cache. Changing a line should rebuild only shots affected by its timing or continuity.
+6. **Measure generalization.** Keep the seven scenarios on page 45 as regression cases. They cover home, roadside teamwork, village explanation, a busy market, physical comedy, a quiet emotional exchange and storm lighting. Then freeze the engine and try unseen one-page scripts. Log how often a script passes without code edits, which items were missing, continuity defects, time per rendered second and manual corrections. A useful initial target is four of five unseen scripts without code edits, with explicit diagnostics for every unsupported request.
+
+The action and asset catalogues should record only demonstrated capabilities, their inputs, a working example, limitations and reuse rights. Start with the wheel test. A longer list of verbs alone would leave the same contact problem in every new scene.

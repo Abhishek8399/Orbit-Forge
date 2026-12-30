@@ -43,6 +43,7 @@ type editList struct {
 	cuts          []cut
 	frames        int
 	warnings      []string
+	imports       []skinReport
 }
 
 func loadFilm(path string) (Film, error) {
@@ -223,13 +224,14 @@ func compileFilm(path, cache string) (*editList, error) {
 		if err != nil {
 			return nil, fmt.Errorf("shot %s: %w", sh.ID, err)
 		}
+		ed.imports = append(ed.imports, s.imports...)
 		if err := ed.inspect(s, sh.ID); err != nil {
 			return nil, err
 		}
 		var refs func([]Object) error
 		refs = func(objects []Object) error {
 			for _, obj := range objects {
-				if obj.Shape == "obj" || obj.Shape == "glb" {
+				if obj.Shape == "obj" || obj.Shape == "glb" || obj.Shape == "person" && obj.File != "" {
 					h, e := checksum(filepath.Join(ed.dir, obj.File))
 					if e != nil {
 						return e
@@ -312,7 +314,11 @@ func (ed *editList) inspect(s *Studio, id string) error {
 			if e != nil {
 				return fmt.Errorf("shot %s: %w", id, e)
 			}
-			d := actorPosition(o, t).add(V{0, .7, 0}).sub(c.pos)
+			focus := actorPosition(o, t).add(V{0, .7, 0})
+			if o.File != "" {
+				focus = s.characterFocus(o, t)
+			}
+			d := focus.sub(c.pos)
 			z := d.dot(c.forward)
 			if z <= .02 || math.Abs(d.dot(c.right)) > z*c.spread*float64(s.Width)/2 || math.Abs(d.dot(c.up)) > z*c.spread*float64(s.Height)/2 {
 				outside++
@@ -326,7 +332,11 @@ func (ed *editList) inspect(s *Studio, id string) error {
 }
 func (ed *editList) summary() object {
 	fps := ed.film.FPS
-	return object{"revision": ed.revision, "title": ed.film.Title, "shots": len(ed.cuts), "frames": ed.frames, "fps": fps, "seconds": float64(ed.frames) / float64(fps), "audio_samples_per_channel": sampleAt(ed.frames, fps), "warnings": ed.warnings}
+	report := object{"revision": ed.revision, "title": ed.film.Title, "shots": len(ed.cuts), "frames": ed.frames, "fps": fps, "seconds": float64(ed.frames) / float64(fps), "audio_samples_per_channel": sampleAt(ed.frames, fps), "warnings": ed.warnings}
+	if len(ed.imports) > 0 {
+		report["skinned_characters"] = ed.imports
+	}
+	return report
 }
 func stamp(sample int) string {
 	ms := (sample*1000 + sampleRate/2) / sampleRate

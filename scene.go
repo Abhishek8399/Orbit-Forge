@@ -79,6 +79,8 @@ type Object struct {
 	Array                              *Array
 	Children                           []Object
 	Joints                             map[string][]Key
+	Morphs                             map[string][]MorphKey `json:",omitempty"`
+	Visemes                            []VisemeKey           `json:",omitempty"`
 	Attach                             string
 	Person                             *Actor
 	Seat, Hold                         string
@@ -98,7 +100,19 @@ type Light struct {
 	Color       string
 	Power, Soft float64
 }
+
+// Practical is a soft local source, such as a dashboard, with a half-power radius.
+type Practical struct {
+	Pos           *V
+	Color         string
+	Power, Radius float64
+}
+type bounceLight struct {
+	Pos, RGB [3]float64
+	Radius   float64
+}
 type Env struct {
+	Practicals  []Practical `json:",omitempty"`
 	Top, Bottom string
 	Stars       bool
 	Haze        float64
@@ -113,12 +127,13 @@ type Scene struct {
 	Objects                    []Object
 }
 type node struct {
-	name string
-	mesh *Mesh
-	mat  Material
-	pose Pose
-	move func(float64, Pose) Pose
-	kids []*node
+	name     string
+	softToon bool
+	mesh     *Mesh
+	mat      Material
+	pose     Pose
+	move     func(float64, Pose) Pose
+	kids     []*node
 }
 
 func (n *node) sample(t float64) Pose {
@@ -142,24 +157,32 @@ func (n *node) spin(v V) *node {
 type Studio struct {
 	Scene
 	root                       *node
+	skins                      []*skinRig
+	imports                    []skinReport
 	dir                        string
 	library                    map[string]*Mesh
 	paints                     map[string]Material
 	top, bottom, sun, sunColor V
 	soft                       float64
+	practicals                 []bounceLight
 	names                      map[string]bool
 	count                      int
 }
 
 func (s *Studio) world(t float64) *World {
 	w := &World{}
+	posed := s.deformed(t, true)
 	var boxes []bounds
 	var visit func(*node, Transform)
 	visit = func(n *node, parent Transform) {
 		x := parent.compose(n.sample(t).matrix())
 		if n.mesh != nil {
-			b := n.mesh.Box.transformed(x)
-			w.items = append(w.items, Instance{n.mesh, x.inverse(), n.mat, b})
+			m := n.mesh
+			if current := posed[m]; current != nil {
+				m = current
+			}
+			b := m.Box.transformed(x)
+			w.items = append(w.items, Instance{m, x.inverse(), n.mat, b})
 			boxes = append(boxes, b)
 		}
 		for _, c := range n.kids {
@@ -373,11 +396,20 @@ func (s *Studio) build(parent *node, o Object, depth int) error {
 	if o.Shape != "robot" && o.Shape != "person" && (o.Action != "" || o.Face != "" || len(o.Cues) > 0) {
 		return fmt.Errorf("%s: acting cues require a robot", o.ID)
 	}
+	skinned := o.Shape == "glb" || o.Shape == "person" && o.File != ""
+	if !skinned && (len(o.Morphs) > 0 || len(o.Visemes) > 0) {
+		return fmt.Errorf("%s: face tracks require a skinned character file", o.ID)
+	}
 	var err error
 	switch o.Shape {
 	case "group":
-	case "person":
-		if err = s.human(n, o); err != nil {
+	case "person", "glb":
+		if skinned {
+			err = s.character(n, o)
+		} else {
+			err = s.human(n, o)
+		}
+		if err != nil {
 			return fmt.Errorf("%s: %w", o.ID, err)
 		}
 	case "house", "sofa", "chair", "road", "car", "tree", "cup", "table", "lamp":
@@ -405,7 +437,7 @@ func (s *Studio) build(parent *node, o Object, depth int) error {
 	if depth == 0 && o.Attach != "" {
 		return fmt.Errorf("%s: attachments need a parent", o.ID)
 	}
-	if len(o.Joints) > 0 {
+	if !skinned && len(o.Joints) > 0 {
 		for name, keys := range o.Joints {
 			joint, err := uniqueNode(n, name)
 			if err != nil {
@@ -561,6 +593,16 @@ func compile(spec Scene, dir string) (*Studio, error) {
 	s.sunColor = s.sunColor.mul(light.Power)
 	s.sun = light.Dir.unit()
 	s.soft = light.Soft
+	if len(s.Sky.Practicals) > 4 {
+		return nil, fmt.Errorf("sky supports up to four practical lights")
+	}
+	for i, p := range s.Sky.Practicals {
+		rgb, err := linear(p.Color)
+		if err != nil || p.Pos == nil || p.Radius < .001 || p.Radius > 10000 || p.Power <= 0 || p.Power > 100 {
+			return nil, fmt.Errorf("sky practical %d needs a position, RGB color, radius .001..10000 and power in (0,100]", i)
+		}
+		s.practicals = append(s.practicals, bounceLight{p.Pos.arr(), rgb.mul(p.Power).arr(), p.Radius})
+	}
 	for k, v := range palette {
 		s.paints[k], _ = v.material()
 	}

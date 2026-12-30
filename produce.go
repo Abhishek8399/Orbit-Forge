@@ -256,7 +256,12 @@ func (ed *editList) movie(p *cameraPass, dest, cache string, keep bool, status o
 		if e != nil {
 			return e
 		}
-		defer func() { err = errors.Join(err, writer.Close()) }()
+		defer func() {
+			err = errors.Join(err, writer.Close())
+			if err == nil && len(ed.imports) > 0 {
+				err = alignFilmClock(tmp, ed.frames, ed.film.FPS)
+			}
+		}()
 		for _, c := range ed.cuts {
 			s, e := compile(c.scene, ed.dir)
 			if e != nil {

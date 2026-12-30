@@ -12,6 +12,8 @@ Read only the matching example and guide section. Keep the film, models, frame c
 
 ## Direct a film with dialogue
 
+For a rigged character in the native renderer, follow [Avir](films/AVIR.md) and use a current source build. Start with [Blue Signal](films/blue-signal.json) for Hindi mouth cues and head motion. Keep the sibling GLB on disk. Retiming the dialogue requires retiming its visemes. Use the local film CLI for file-backed characters. The restricted interactive preview rejects file references.
+
 Start from [First Rain](films/home.json) for cast, locations, seating, dialogue and sound, or [Sky Harbor](films/sky-harbor.json) for joints, a moving camera and attached props. Preserve version 2. Use the requested aspect ratio and fps from the start. Keep IDs consistent across shots. Write a new JSON file alongside any referenced local assets. Replace the example path below with that file.
 
 ```powershell

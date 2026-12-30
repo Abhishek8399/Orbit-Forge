@@ -6,6 +6,10 @@
 
 ![Orbit Forge timeline with six shots, voice waveforms and the 3D portrait inspector](gallery/cut-room.png)
 
+### Native speaking character · source build
+
+Use the [Avir guide](films/AVIR.md) to render a five-second Hindi close-up, a twelve-expression reel and a full-body turntable. The new character importer needs a local build of this checkout. The published Preview 3 predates it.
+
 ## Start here
 
 1. Download the **Windows ZIP** above. GitHub’s **Code → Download ZIP** contains source files and requires a build. The Windows preview is unsigned. Compare `Get-FileHash .\Orbit-Forge-Studio-Windows.zip -Algorithm SHA256` with the release checksum before opening it.

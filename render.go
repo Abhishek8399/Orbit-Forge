@@ -142,6 +142,12 @@ func (tr *tracer) light(r ray, bounces int, jitter V, primary bool) pixel {
 	light := ambient.add(s.sunColor.mul(ndl))
 	light = light.add(V{.34, .415, .55}.mul(sat(n.dot(fillDir))))
 	light = light.add(V{.5, .77, 1.12}.mul(sat(n.dot(rimDir))))
+	for _, lamp := range s.practicals {
+		a, b := lamp.Pos, lamp.RGB
+		d := V{a[0], a[1], a[2]}.sub(pos)
+		r := lamp.Radius
+		light = light.add(V{b[0], b[1], b[2]}.mul(sat(.23+.77*n.dot(d.unit())) / (1 + d.dot(d)/(r*r))))
+	}
 	c := diffuse.had(light)
 	f0 := scalar(.043).mix(m.Base, m.Metal)
 	fres := 1 - incidence

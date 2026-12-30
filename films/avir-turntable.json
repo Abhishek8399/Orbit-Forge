@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "title": "Avir · 360° model check",
+  "width": 600,
+  "height": 900,
+  "fps": 12,
+  "detail": 24,
+  "cast": {"avir":{}},
+  "sets": {
+    "studio": {"sky":{"top":"#101839","bottom":"#4986bd","key":{"dir":[-5,2.4,4],"color":"#ffdfb3","power":1.18}}}
+  },
+  "shots": [
+    {
+      "id": "turntable",
+      "seconds": 8,
+      "set": "studio",
+      "camera": {"pos":[0,0.985,3.5],"target":[0,0.858,0],"fov":31.8},
+      "people": [{"id":"avir","file":"avir.glb","pos":[0,0.0039,0],"scale":[0.8273,0.8273,0.8273],"spin":[0,45,0]}]
+    }
+  ]
+}

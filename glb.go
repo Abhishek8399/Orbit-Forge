@@ -185,6 +185,9 @@ func (b *glb) animate(live map[int]*node, seconds float64, fps int) error {
 	return nil
 }
 func writeGLB(w io.Writer, s *Studio, static bool, t float64, fps int) error {
+	if len(s.skins) > 0 {
+		return fmt.Errorf("skinned character re-export is unsupported; keep the original character file and film tracks")
+	}
 	b := glb{geometries: map[*Mesh]primitive{}, finishes: map[Material]int{}, surfaces: map[surface]int{}}
 	live := map[int]*node{}
 	root := b.add(s.root, t, live)

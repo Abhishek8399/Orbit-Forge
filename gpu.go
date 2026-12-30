@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	_ "embed"
+	"encoding/binary"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -135,6 +136,9 @@ func (g *gpuSession) render(s *Studio, t float64) (*image.RGBA, error) {
 		return nil, e
 	}
 	batches := map[int][]float32{}
+	posed := s.deformed(t, false)
+	var updates []int
+	var vertices []float32
 	var assets []any
 	var visit func(*node, Transform)
 	visit = func(n *node, parent Transform) {
@@ -150,12 +154,25 @@ func (g *gpuSession) render(s *Studio, t float64) (*image.RGBA, error) {
 				}
 				assets = append(assets, []any{id, data, m.Faces})
 			}
+			if current := posed[m]; current != nil && len(batches[id]) == 0 {
+				updates = append(updates, id)
+				for _, v := range current.Vert {
+					vertices = v32(v32(vertices, v.P), v.N)
+				}
+			}
 			b := batches[id]
 			for _, v := range []V{x.X, x.Y, x.Z} {
 				b = append(v32(b, v), 0)
 			}
 			b = append(v32(b, x.P), 1)
-			b = append(v32(b, n.mat.Base), 1, float32(n.mat.Rough), float32(n.mat.Metal), float32(n.mat.Glow), 0)
+			var actor float32
+			if posed[m] != nil {
+				actor = 1
+				if n.softToon {
+					actor = 2
+				}
+			}
+			b = append(v32(b, n.mat.Base), 1, float32(n.mat.Rough), float32(n.mat.Metal), float32(n.mat.Glow), actor)
 			batches[id] = b
 		}
 		for _, k := range n.kids {
@@ -164,9 +181,12 @@ func (g *gpuSession) render(s *Studio, t float64) (*image.RGBA, error) {
 	}
 	visit(s.root, identity)
 	vectors := [][3]float64{c.pos.arr(), c.forward.arr(), c.right.arr(), c.up.arr(), s.sun.arr(), s.sunColor.arr(), s.top.arr(), s.bottom.arr()}
-	packet := object{"new": assets, "batches": batches, "vectors": vectors, "settings": []float64{c.spread, c.focus, s.Sky.Haze}}
+	packet := object{"practicals": s.practicals, "updates": updates, "new": assets, "batches": batches, "vectors": vectors, "settings": []float64{c.spread, c.focus, s.Sky.Haze, c.aperture}}
 	img := image.NewRGBA(image.Rect(0, 0, g.width, g.height))
 	e = json.NewEncoder(g.input).Encode(packet)
+	if e == nil && len(vertices) > 0 {
+		e = binary.Write(g.input, binary.LittleEndian, vertices)
+	}
 	if e == nil {
 		_, e = io.ReadFull(g.output, img.Pix)
 	}
