@@ -1,0 +1,709 @@
+{
+  "format": "orbit-story-1",
+  "width": 1280,
+  "height": 720,
+  "fps": 16,
+  "detail": 18,
+  "cast": {
+    "kaka": {
+      "role": "elder"
+    },
+    "meera": {
+      "role": "woman"
+    },
+    "arun": {
+      "role": "man"
+    },
+    "tara": {
+      "role": "girl"
+    }
+  },
+  "sets": {
+    "home": {
+      "place": "home",
+      "objects": {
+        "door": {
+          "kind": "door",
+          "pos": [0.9,0,-2.7]
+        },
+        "steps": {
+          "kind": "stairs",
+          "pos": [-2.2,0,-0.94],
+          "rise": 0.13,
+          "tread": 0.35,
+          "count": 5
+        },
+        "chair": {
+          "kind": "seat",
+          "pos": [0.52,0.385,-0.35]
+        }
+      }
+    },
+    "lane": {
+      "place": "village"
+    },
+    "cab": {
+      "place": "van",
+      "time": "day",
+      "speed": 3.6,
+      "objects": {
+        "wheel": {
+          "kind": "wheel",
+          "pos": [0,1.074,0.545]
+        }
+      }
+    }
+  },
+  "title": "मेले की रोशनी  •  The Festival Light",
+  "shots": [
+    {
+      "id": "alarm",
+      "set": "home",
+      "seconds": 5,
+      "people": {
+        "tara": {
+          "pos": [-0.98,0,0.77],
+          "yaw": 90,
+          "actions": [
+            {
+              "do": "run",
+              "at": 0,
+              "duration": 1.72,
+              "to": [1.41,0,0.77]
+            },
+            {
+              "do": "turn",
+              "at": 1.72,
+              "duration": 0.8,
+              "yaw": 4
+            },
+            {
+              "do": "fear",
+              "at": 2.12,
+              "duration": 1.04
+            },
+            {
+              "do": "talk",
+              "at": 2.47,
+              "duration": 2.36
+            }
+          ]
+        }
+      },
+      "camera": {
+        "preset": "follow",
+        "target": "tara",
+        "angle": 26,
+        "distance": 2.72
+      },
+      "dialogue": [
+        {
+          "speaker": "tara",
+          "text": "काका, मेले की बत्ती चली गई!",
+          "at": 2.16,
+          "emotion": "afraid",
+          "pace": 1.1
+        }
+      ],
+      "objects": {}
+    },
+    {
+      "id": "idea",
+      "set": "home",
+      "seconds": 5,
+      "people": {
+        "kaka": {
+          "seated": "chair",
+          "actions": [
+            {
+              "do": "stand-up",
+              "at": 0.24,
+              "duration": 1.5,
+              "target": "chair"
+            },
+            {
+              "do": "walk",
+              "at": 1.74,
+              "duration": 1.55,
+              "to": [0.52,0,0.96]
+            },
+            {
+              "do": "point",
+              "at": 3.23,
+              "duration": 1.77,
+              "target": [2.1,2.1,3.3]
+            },
+            {
+              "do": "talk",
+              "at": 1.59,
+              "duration": 3.25
+            }
+          ]
+        }
+      },
+      "camera": {
+        "preset": "push-in",
+        "target": "kaka",
+        "angle": -16,
+        "distance": 3.1,
+        "travel": 0.92
+      },
+      "dialogue": [
+        {
+          "speaker": "kaka",
+          "text": "ऊपर से लालटेन ले आओ।",
+          "at": 1.66,
+          "emotion": "warm",
+          "pace": 1
+        }
+      ],
+      "objects": {}
+    },
+    {
+      "id": "upstairs",
+      "set": "home",
+      "seconds": 5,
+      "people": {
+        "tara": {
+          "pos": [-2.2,0,-0.94],
+          "yaw": 0,
+          "actions": [
+            {
+              "do": "climb",
+              "at": 0.31,
+              "duration": 3.75,
+              "target": "steps"
+            },
+            {
+              "do": "joy",
+              "at": 4,
+              "duration": 0.95
+            }
+          ]
+        }
+      },
+      "camera": {
+        "preset": "high",
+        "target": "tara",
+        "angle": 66,
+        "distance": 2.72,
+        "rise": 1.72
+      },
+      "dialogue": [
+        {
+          "speaker": "tara",
+          "text": "अभी लाई!",
+          "at": 0.39,
+          "emotion": "happy",
+          "pace": 1
+        }
+      ],
+      "objects": {}
+    },
+    {
+      "id": "found",
+      "set": "home",
+      "seconds": 5,
+      "people": {
+        "tara": {
+          "pos": [-2.2,0.65,0.81],
+          "yaw": 180,
+          "actions": [
+            {
+              "do": "descend",
+              "at": 0.19,
+              "duration": 3.54,
+              "target": "steps"
+            },
+            {
+              "do": "turn",
+              "at": 3.73,
+              "duration": 1.11,
+              "yaw": 86
+            },
+            {
+              "do": "hold",
+              "at": 0,
+              "duration": 5,
+              "target": "lamp",
+              "hand": "L"
+            }
+          ]
+        }
+      },
+      "camera": {
+        "preset": "follow",
+        "target": "tara",
+        "angle": 97,
+        "distance": 2.78
+      },
+      "dialogue": [
+        {
+          "speaker": "tara",
+          "text": "मिल गई, काका!",
+          "at": 3.15,
+          "emotion": "happy",
+          "pace": 1.05
+        }
+      ],
+      "objects": {
+        "lamp": {
+          "kind": "lantern",
+          "pos": [0,0.327,0]
+        }
+      }
+    },
+    {
+      "id": "threshold",
+      "set": "home",
+      "seconds": 5,
+      "people": {
+        "meera": {
+          "pos": [2.02,0,-2.16],
+          "yaw": 180,
+          "actions": [
+            {
+              "do": "open-door",
+              "at": 0.12,
+              "duration": 3.67,
+              "target": "door",
+              "hand": "L"
+            },
+            {
+              "do": "turn",
+              "at": 3.79,
+              "duration": 1.15,
+              "yaw": 34
+            },
+            {
+              "do": "talk",
+              "at": 0.27,
+              "duration": 2.98
+            }
+          ]
+        }
+      },
+      "camera": {
+        "preset": "wide",
+        "target": "meera",
+        "angle": -27,
+        "distance": 3.72
+      },
+      "dialogue": [
+        {
+          "speaker": "meera",
+          "text": "जल्दी चलो, सब इंतज़ार कर रहे हैं।",
+          "at": 0.3,
+          "emotion": "curious",
+          "pace": 1.06
+        }
+      ],
+      "objects": {}
+    },
+    {
+      "id": "pass",
+      "set": "lane",
+      "seconds": 5,
+      "people": {
+        "meera": {
+          "pos": [-0.394,0,0],
+          "yaw": 90,
+          "actions": [
+            {
+              "do": "hold",
+              "at": 0,
+              "duration": 1.12,
+              "target": "lamp"
+            },
+            {
+              "do": "give",
+              "at": 1.12,
+              "duration": 2.34,
+              "target": "lamp",
+              "to": "kaka",
+              "receive": "L"
+            },
+            {
+              "do": "talk",
+              "at": 0.24,
+              "duration": 2.62
+            }
+          ]
+        },
+        "kaka": {
+          "pos": [0.394,0,0],
+          "yaw": -90,
+          "actions": [
+            {
+              "do": "look-at",
+              "at": 0,
+              "duration": 3.24,
+              "target": "meera"
+            },
+            {
+              "do": "hold",
+              "at": 3.46,
+              "duration": 1.54,
+              "target": "lamp",
+              "hand": "L"
+            },
+            {
+              "do": "joy",
+              "at": 3.08,
+              "duration": 1.92
+            }
+          ]
+        }
+      },
+      "camera": {
+        "preset": "push-in",
+        "target": "meera",
+        "angle": 0,
+        "distance": 2.83,
+        "travel": 0.58,
+        "include": [
+          "meera",
+          "kaka"
+        ],
+        "offset": [0,-0.093,0]
+      },
+      "dialogue": [
+        {
+          "speaker": "meera",
+          "text": "काका, इसे सँभालिए।",
+          "at": 0.32,
+          "emotion": "warm",
+          "pace": 1
+        }
+      ],
+      "objects": {
+        "lamp": {
+          "kind": "lantern",
+          "pos": [0,0.327,0]
+        }
+      }
+    },
+    {
+      "id": "stalled",
+      "set": "lane",
+      "seconds": 5,
+      "people": {
+        "arun": {
+          "pos": [1.69,0,0.19],
+          "yaw": -21,
+          "actions": [
+            {
+              "do": "point",
+              "at": 0.5,
+              "duration": 2.33,
+              "target": "bus"
+            },
+            {
+              "do": "anger",
+              "at": 0.4,
+              "duration": 3.14
+            },
+            {
+              "do": "talk",
+              "at": 0.38,
+              "duration": 3.29
+            }
+          ]
+        }
+      },
+      "camera": {
+        "preset": "wide",
+        "target": "arun",
+        "angle": 12,
+        "distance": 5.06,
+        "offset": [-1.44,-0.11,0]
+      },
+      "dialogue": [
+        {
+          "speaker": "arun",
+          "text": "अरे! अब गाड़ी भी बंद हो गई!",
+          "at": 0.4,
+          "emotion": "angry",
+          "pace": 1
+        }
+      ],
+      "objects": {
+        "bus": {
+          "kind": "van",
+          "pos": [-1.15,0,0],
+          "yaw": 90,
+          "panel": 0.94
+        }
+      }
+    },
+    {
+      "id": "shove",
+      "set": "lane",
+      "seconds": 5,
+      "people": {
+        "arun": {
+          "pos": [-2.371,0,0],
+          "yaw": 90,
+          "actions": [
+            {
+              "do": "push",
+              "at": 0,
+              "duration": 5,
+              "target": "bus",
+              "distance": 1.79
+            }
+          ]
+        }
+      },
+      "camera": {
+        "preset": "follow",
+        "target": "arun",
+        "angle": -5,
+        "distance": 4.29,
+        "offset": [0.91,-0.06,0]
+      },
+      "dialogue": [
+        {
+          "speaker": "kaka",
+          "text": "एक बार और ज़ोर लगाओ!",
+          "at": 0.66,
+          "emotion": "excited",
+          "pace": 1
+        }
+      ],
+      "objects": {
+        "bus": {
+          "kind": "van",
+          "pos": [0,0,0],
+          "yaw": 90,
+          "panel": 1.04
+        }
+      }
+    },
+    {
+      "id": "rolling",
+      "set": "cab",
+      "seconds": 5,
+      "people": {
+        "arun": {
+          "pos": [0,0,0],
+          "yaw": 0,
+          "actions": [
+            {
+              "do": "drive",
+              "at": 0,
+              "duration": 5,
+              "target": "wheel",
+              "turn": 17
+            },
+            {
+              "do": "talk",
+              "at": 0.73,
+              "duration": 2.67
+            },
+            {
+              "do": "joy",
+              "at": 2.56,
+              "duration": 2.23
+            }
+          ]
+        }
+      },
+      "camera": {
+        "preset": "push-in",
+        "target": "arun",
+        "angle": 36,
+        "distance": 2.22,
+        "rise": 0.067,
+        "travel": 0.42
+      },
+      "dialogue": [
+        {
+          "speaker": "arun",
+          "text": "चल पड़ी! चलो, मेले में!",
+          "at": 0.8,
+          "emotion": "happy",
+          "pace": 1
+        }
+      ],
+      "objects": {}
+    },
+    {
+      "id": "arrival",
+      "set": "lane",
+      "seconds": 5,
+      "people": {
+        "kaka": {
+          "pos": [-1.12,0,0.3],
+          "yaw": 90,
+          "actions": [
+            {
+              "do": "walk",
+              "at": 0,
+              "duration": 3.08,
+              "to": [1.13,0,0.3]
+            },
+            {
+              "do": "turn",
+              "at": 3.08,
+              "duration": 1,
+              "yaw": 12
+            },
+            {
+              "do": "hold",
+              "at": 0,
+              "duration": 5,
+              "target": "lamp",
+              "hand": "L"
+            },
+            {
+              "do": "joy",
+              "at": 3.83,
+              "duration": 1.1
+            }
+          ]
+        }
+      },
+      "camera": {
+        "preset": "wide",
+        "target": "kaka",
+        "angle": 16,
+        "distance": 3.66
+      },
+      "dialogue": [
+        {
+          "speaker": "kaka",
+          "text": "लो बच्चो, रोशनी आ गई।",
+          "at": 2.07,
+          "emotion": "warm",
+          "pace": 1
+        }
+      ],
+      "objects": {
+        "lamp": {
+          "kind": "lantern",
+          "pos": [0,0.327,0]
+        }
+      }
+    },
+    {
+      "id": "spark",
+      "set": "lane",
+      "seconds": 5,
+      "people": {
+        "tara": {
+          "pos": [0,0,0],
+          "yaw": -4,
+          "actions": [
+            {
+              "do": "joy",
+              "at": 0.19,
+              "duration": 4.6
+            },
+            {
+              "do": "talk",
+              "at": 0.54,
+              "duration": 3.51
+            },
+            {
+              "do": "look-at",
+              "at": 0.11,
+              "duration": 3.29,
+              "target": [-1,1.4,2]
+            }
+          ]
+        }
+      },
+      "camera": {
+        "preset": "close-up",
+        "target": "tara",
+        "angle": -14,
+        "distance": 0.866
+      },
+      "dialogue": [
+        {
+          "speaker": "tara",
+          "text": "एक छोटी सी लौ, इतना उजाला!",
+          "at": 0.52,
+          "emotion": "excited",
+          "pace": 1
+        }
+      ],
+      "objects": {}
+    },
+    {
+      "id": "festival",
+      "set": "lane",
+      "seconds": 5,
+      "people": {
+        "kaka": {
+          "pos": [-0.459,0,0],
+          "yaw": 23,
+          "actions": [
+            {
+              "do": "hold",
+              "at": 0,
+              "duration": 5,
+              "target": "lamp",
+              "hand": "L"
+            },
+            {
+              "do": "talk",
+              "at": 0.47,
+              "duration": 3.93
+            },
+            {
+              "do": "joy",
+              "at": 2.02,
+              "duration": 2.72
+            }
+          ]
+        },
+        "tara": {
+          "pos": [0.49,0,0],
+          "yaw": -26,
+          "actions": [
+            {
+              "do": "look-at",
+              "at": 0.16,
+              "duration": 3.93,
+              "target": "kaka"
+            },
+            {
+              "do": "joy",
+              "at": 0.86,
+              "duration": 3.79
+            }
+          ]
+        }
+      },
+      "camera": {
+        "preset": "push-in",
+        "target": "kaka",
+        "angle": -4,
+        "distance": 3.77,
+        "travel": 0.82,
+        "include": [
+          "kaka",
+          "tara"
+        ],
+        "offset": [0,-0.072,0]
+      },
+      "dialogue": [
+        {
+          "speaker": "kaka",
+          "text": "मिलकर चलो, तो अँधेरा भी हार जाता है।",
+          "at": 0.47,
+          "emotion": "warm",
+          "pace": 1.04
+        }
+      ],
+      "objects": {
+        "lamp": {
+          "kind": "lantern",
+          "pos": [0,0.327,0]
+        }
+      }
+    }
+  ]
+}

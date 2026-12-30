@@ -126,6 +126,57 @@ func (ed *editList) board(p *cameraPass, out string) error {
 	return publish(out, func(tmp string) error { return savePNG(tmp, canvas) })
 }
 
+// Include both sides of each cut, even when it falls between whole seconds.
+func sampleFrames(c cut, fps int) []int {
+	result := []int{0}
+	for f := fps - c.first%fps; f < c.frames-1; f += fps {
+		result = append(result, f)
+	}
+	if c.frames > 1 {
+		result = append(result, c.frames-1)
+	}
+	return result
+}
+
+func (ed *editList) sheet(p *cameraPass, out string) ([]int, error) {
+	var times []int
+	for _, c := range ed.cuts {
+		for _, f := range sampleFrames(c, ed.film.FPS) {
+			times = append(times, c.first+f)
+		}
+		if len(times) > 512 {
+			return nil, fmt.Errorf("sheet exceeds 512 samples, split into reels")
+		}
+	}
+	w, h := p.opt.Width, p.opt.Height
+	cols := min(5, len(times))
+	rows := (len(times) + cols - 1) / cols
+	if w*h*cols*rows > 32000000 {
+		return nil, fmt.Errorf("sheet exceeds 32 megapixels, split into reels")
+	}
+	canvas := image.NewRGBA(image.Rect(0, 0, cols*w, rows*h))
+	index := 0
+	for _, c := range ed.cuts {
+		s, err := compile(c.scene, ed.dir)
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range sampleFrames(c, ed.film.FPS) {
+			frame, err := p.image(s, float64(f)/float64(s.FPS))
+			if err != nil {
+				return nil, fmt.Errorf("%s frame %d: %w", c.id, f, err)
+			}
+			x, y := index%cols*w, index/cols*h
+			draw.Draw(canvas, image.Rect(x, y, x+w, y+h), frame, image.Point{}, draw.Src)
+			index++
+		}
+		if err := p.clear(); err != nil {
+			return nil, err
+		}
+	}
+	return times, publish(out, func(tmp string) error { return savePNG(tmp, canvas) })
+}
+
 func (p *cameraPass) cached(s *Studio, dir string, i int) (*image.RGBA, bool, error) {
 	t := float64(i) / float64(s.FPS)
 	if dir == "" {
@@ -349,7 +400,7 @@ func (c *byteCounter) Write(b []byte) (int, error) { c.n += int64(len(b)); retur
 
 func filmCLI(args []string) (err error) {
 	if len(args) < 2 {
-		return fmt.Errorf("use film check|benchmark|board|audio|model|preview|render|resume FILM.json")
+		return fmt.Errorf("use film check|benchmark|board|sheet|audio|model|preview|render|resume FILM.json")
 	}
 	mode, path := args[0], args[1]
 	fs := flag.NewFlagSet("film", flag.ContinueOnError)
@@ -372,7 +423,7 @@ func filmCLI(args []string) (err error) {
 		if ext != ".mp4" {
 			return fmt.Errorf("supply -o new.mp4")
 		}
-	case "board":
+	case "board", "sheet":
 		if ext != ".png" {
 			return fmt.Errorf("supply -o new.png")
 		}
@@ -394,6 +445,20 @@ func filmCLI(args []string) (err error) {
 	}
 	status := ed.summary()
 	if mode == "check" {
+		// Provide measured spans so the story compiler can fit articulation
+		// to a recording or a cached voice without estimating speech length.
+		var spans []object
+		for _, c := range ed.cuts {
+			for _, a := range c.tracks {
+				if a.speaker != "" {
+					spans = append(spans, object{"shot": c.id, "speaker": a.speaker,
+						"start": float64(a.start) / sampleRate, "duration": float64(len(a.pcm)) / sampleRate})
+				}
+			}
+		}
+		if len(spans) > 0 {
+			status["speech"] = spans
+		}
 		return report(status)
 	}
 	if mode == "audio" {
@@ -423,6 +488,8 @@ func filmCLI(args []string) (err error) {
 	w, h := ed.film.Width, ed.film.Height
 	if mode == "preview" {
 		w, h = previewSize(ed.film, 640)
+	} else if mode == "sheet" {
+		w, h = previewSize(ed.film, 320)
 	} else if mode == "board" {
 		w, h = previewSize(ed.film, 384)
 	}
@@ -444,6 +511,8 @@ func filmCLI(args []string) (err error) {
 	status["width"] = w
 	status["height"] = h
 	switch mode {
+	case "sheet":
+		status["sample_frames"], err = ed.sheet(p, *out)
 	case "board":
 		err = ed.board(p, *out)
 	case "benchmark":

@@ -2,6 +2,10 @@
 
 Use the existing engine to deliver the requested project, preview and exports. Work locally. Keep the user's originals, previous takes and cache. Use a new file or output directory for each revision. Change application code only for engineering requests.
 
+## Direct a data-only story
+
+For `"format": "orbit-story-1"`, use [ACTIONS.md](ACTIONS.md) and [the complete example](films/festival.story.json). Work on a new JSON file. Keep the source renderer and the pack together. Run `python -B studio/story.py PATH --check` and `python -B studio/story.py PATH --sheet` to inspect motion and framing. The default command requests a full local render using a matching preview. Use it when the user has requested the film. Use `--shot ID` for one cut or `--resume` with the same output root to recover cached frames. Read the numbered take's report, native frame indices, picture, SRT and actual timing before reporting completion. Only the compiled `film.json` is a native v2 project. A story input goes to the Python compiler first.
+
 ## Choose one route
 
 - **Local commands available** — Run PowerShell in the extracted Windows folder. Set `$of = '.\orbitforge.exe'`. In a source checkout use `$of = '.\bin\orbitforge-studio.exe'` after the [source build](STUDIO.md#build-from-source). If only the portable core exists, use `.\bin\orbitforge.exe` or `./bin/orbitforge` for scenes. Run `& $of doctor` and inspect the reported capabilities. Check that the adjacent pack exists before using built-in speech. Use `& $of catalog` and `& $of voice list` for the actual options.

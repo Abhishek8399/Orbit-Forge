@@ -101,10 +101,11 @@ func saveTake(path string, pcm []int16) error {
 }
 
 type soundEvent struct {
-	At   float64
-	Kind string
-	Gain *float64 `json:",omitempty"`
-	Pan  float64
+	At       float64
+	Kind     string
+	Duration float64  `json:",omitempty"`
+	Gain     *float64 `json:",omitempty"`
+	Pan      float64
 }
 
 type take struct {
@@ -132,7 +133,13 @@ func (a take) mouth(t float64) float64 {
 // resuming a render cannot change the mix.
 func foley(ev soundEvent) (take, error) {
 	var freq, decay, noise, seconds float64
+	bed := ev.Kind == "engine" || ev.Kind == "village" || ev.Kind == "room"
+	if (bed && !(ev.Duration >= .1 && ev.Duration <= 60)) || (!bed && ev.Duration != 0) {
+		return take{}, fmt.Errorf("duration must be .1..60 seconds for ambience and zero for other effects")
+	}
 	switch ev.Kind {
+	case "engine", "village", "room":
+		seconds = ev.Duration
 	case "step":
 		freq, decay, noise, seconds = 102, 23, .4, .28
 	case "knock":
@@ -154,6 +161,10 @@ func foley(ev soundEvent) (take, error) {
 		g = *ev.Gain
 	}
 	a := take{start: int(math.Round(ev.At * sampleRate)), pcm: make([]int16, int(seconds*sampleRate)), gain: g, pan: ev.Pan}
+	if bed {
+		ambience(a.pcm, ev.Kind)
+		return a, nil
+	}
 	prev := 0.
 	for i := range a.pcm {
 		t := float64(i) / sampleRate
@@ -165,6 +176,32 @@ func foley(ev soundEvent) (take, error) {
 		a.pcm[i] = pcm16(env * ((1-noise)*math.Sin(tau*freq*t*(1-.23*t)) + noise*prev))
 	}
 	return a, nil
+}
+
+// Original procedural room tone, wind with occasional bird calls and a
+// low engine hum. Smooth both edges so adjacent cuts do not click.
+func ambience(pcm []int16, kind string) {
+	low, air, phase := 0., 0., 0.
+	for i := range pcm {
+		t := float64(i) / sampleRate
+		x := 2*unitHash(uint32(i+957)) - 1
+		low, air = mix(low, x, .028), mix(air, x, .16)
+		v := .62*low + .07*air
+		switch kind {
+		case "engine":
+			phase += tau * (64 + 6*math.Sin(1.3*t) + 1.8*math.Sin(4.2*t)) / sampleRate
+			v += .22*math.Sin(phase) + .095*math.Sin(phase*2) + .043*math.Sin(phase*3) + .2*air
+		case "village":
+			v *= 1.3 + .39*math.Sin(2.4*t)
+			d := math.Mod(t+2.37, 3.17)
+			if d < .45 {
+				s := math.Mod(d, .225)
+				v += .071 * math.Sin(tau*s*(1820+1250*s)) * math.Pow(math.Sin(math.Pi*s/.225), 4)
+			}
+		}
+		fade := float64(min(i, len(pcm)-1-i)) / (sampleRate * .055)
+		pcm[i] = pcm16(smooth(fade) * v)
+	}
 }
 
 // Mix in frame-sized blocks. This avoids a whole-film float buffer.

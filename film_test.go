@@ -239,3 +239,50 @@ func TestPilotLayout(t *testing.T) {
 		t.Fatal("unsupported action accepted")
 	}
 }
+
+func TestStorySampling(t *testing.T) {
+	for _, tc := range []struct {
+		first, frames int
+		want          []int
+	}{
+		{0, 1, []int{0}}, {0, 25, []int{0, 24}}, {19, 34, []int{0, 5, 29, 33}}, {24, 48, []int{0, 24, 47}},
+	} {
+		got := sampleFrames(cut{first: tc.first, frames: tc.frames}, 24)
+		if len(got) != len(tc.want) {
+			t.Fatalf("got %v want %v", got, tc.want)
+		}
+		for i, f := range got {
+			if tc.want[i] != f {
+				t.Fatalf("got %v want %v", got, tc.want)
+			}
+		}
+	}
+}
+
+func TestStoryAmbience(t *testing.T) {
+	for _, name := range []string{"engine", "room", "village"} {
+		event := soundEvent{Kind: name, Duration: 1.25}
+		a, err := foley(event)
+		required(t, err)
+		b, err := foley(event)
+		required(t, err)
+		if len(a.pcm) != 60000 || a.pcm[0] != 0 || a.pcm[len(a.pcm)-1] != 0 {
+			t.Fatal("ambience clock or fade", name)
+		}
+		maximum := 0
+		for i, v := range a.pcm {
+			if v != b.pcm[i] {
+				t.Fatal("ambience changed on resume", name)
+			}
+			maximum = max(maximum, int(math.Abs(float64(v))))
+		}
+		if maximum < 100 || maximum >= 32767 {
+			t.Fatalf("invalid %s peak %d", name, maximum)
+		}
+	}
+	for _, event := range []soundEvent{{Kind: "engine"}, {Kind: "room", Duration: 61}, {Kind: "step", Duration: 2}, {Kind: "village", Duration: math.NaN()}} {
+		if _, err := foley(event); err == nil {
+			t.Errorf("accepted %#v", event)
+		}
+	}
+}

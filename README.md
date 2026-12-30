@@ -6,6 +6,18 @@
 
 ![Orbit Forge timeline with six shots, voice waveforms and the 3D portrait inspector](gallery/cut-room.png)
 
+### Direct a story from JSON · source build
+
+Start with [ACTIONS.md](ACTIONS.md). It covers local setup, every action and camera preset, actor measurements, contact targets, Hindi recordings, native frame sheets, retakes and resume. The [60-second festival story](films/festival.story.json) and [30-second birthday scene](films/secret.story.json) use the same renderer and rig. Edit the story JSON to direct a new film. The source build uses the existing studio pack and Python with NumPy.
+
+```powershell
+go build -trimpath -buildvcs=false -o bin/orbitforge-story.exe .
+python -B studio/story.py films/festival.story.json --sheet
+python -B studio/story.py films/festival.story.json
+```
+
+The last command requests a complete local render and uses its own preview receipt. Use `--sheet` to stop before that step. Takes go under `out/stories/`. Downloadable Preview 3 predates this workflow.
+
 ### Native speaking character · source build
 
 Use the [Avir guide](films/AVIR.md) to render a five-second Hindi close-up, a twelve-expression reel and a full-body turntable. The new character importer needs a local build of this checkout. The published Preview 3 predates it.
