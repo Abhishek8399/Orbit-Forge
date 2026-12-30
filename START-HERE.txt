@@ -1,6 +1,15 @@
 ORBIT FORGE  /  WINDOWS x64
 
-Studio preview
+Studio preview 2
+
+Extract the whole Windows ZIP. Double-click Open-Studio.cmd for the local editor
+with voice generation. Keep its terminal open while editing. Ctrl+C stops the
+local service. Open the printed local address in Edge if your browser does not open.
+
+Use Scene > New scene to create and animate objects. Select an item and add a key,
+move the playhead, then move or rotate it. Use Mixer > Voice to generate Hindi or
+English speech at the playhead. Mixer > Levels separates film dialogue and effects.
+See STUDIO.md for controls and limits.
 
 Open Orbit-Studio.html in Edge or Chrome. Press Play for the Hindi portrait.
 Choose a shot in Media. Drag the time ruler. Press S to split and Ctrl+Z to undo.

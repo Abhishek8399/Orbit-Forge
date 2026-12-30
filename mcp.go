@@ -51,13 +51,14 @@ func editorTools() []object {
 	session := object{"type": "string", "description": "The session returned by open_editor."}
 	tools := []object{
 		{"name": "open_editor", "description": "Open the interactive Orbit Forge video and photo editor. Keep the session value for orbit_edit. In unsupported clients, open the packaged Cut Room HTML manually.", "inputSchema": schema(object{}), "_meta": object{"ui": object{"resourceUri": editorURI}}},
-		{"name": "orbit_edit", "description": "Queue one reversible change for the open Cut Room. Indices are zero based. Use select, seek seconds, split, trimL, trimR, earlier, later, remove, undo, format (9:16 or 16:9) or set. Set supports caption, fit (Fit/Fill), zoom, x, y, rotate, opacity, brightness, contrast, saturation, hue, blur, gain, motion, fade, ink, textY, fontSize and background. For an imported GLB use yaw, pitch, turn, dolly or expression (Rest, Smile, Sad, Surprised, Angry). For 3D project edits, set expression3d, dialogue, emotion, action or fov on the first actor or line. These need a new render. A queued edit is only confirmed after it appears in the app. Do not claim visual review without a shared frame.", "inputSchema": schema(object{"session": session, "op": object{"type": "string", "enum": []string{"select", "seek", "split", "trimL", "trimR", "earlier", "later", "remove", "undo", "format", "set"}}, "field": object{"type": "string"}, "value": object{"type": []string{"string", "number"}}}, "session", "op")},
+		{"name": "orbit_edit", "description": "Queue one reversible change for the open Cut Room. Indices are zero based. Use select, seek seconds, split, trimL, trimR, earlier, later, remove, undo, format (9:16 or 16:9) or set. For live 3D use workspace (Edit, Scene, Mixer), newScene, addShape (Box, Sphere, Cone, Cylinder, Ring, Knot, Crystal), setPart on the added part (x, y, z, rx, ry, rz, sx, sy, sz, color, rough, metal, glow, twist, taper, bevel) or keyframe at the current playhead. Set supports caption, fit (Fit/Fill), zoom, x, y, rotate, opacity, brightness, contrast, saturation, hue, blur, gain, motion, fade, ink, textY, fontSize and background. For an imported GLB use yaw, pitch, turn, dolly or expression (Rest, Smile, Sad, Surprised, Angry). For 3D project edits, set expression3d, dialogue, emotion, action or fov on the first actor or line. These need a new render. A queued edit is only confirmed after it appears in the app. Do not claim visual review without a shared frame.", "inputSchema": schema(object{"session": session, "op": object{"type": "string", "enum": []string{"select", "seek", "split", "trimL", "trimR", "earlier", "later", "remove", "undo", "format", "set", "workspace", "newScene", "addShape", "setPart", "keyframe"}}, "field": object{"type": "string"}, "value": object{"type": []string{"string", "number"}}}, "session", "op")},
 	}
 	add := func(name string, properties object, required ...string) {
 		properties["session"] = session
 		tools = append(tools, object{"name": name, "description": "Internal editor operation for the active local view.", "inputSchema": schema(properties, append(required, "session")...), "_meta": object{"ui": object{"visibility": []string{"app"}}}})
 	}
 	add("orbit_project", object{})
+	add("orbit_voice", object{"text": object{"type": "string", "maxLength": 500}, "voice": object{"type": "string"}, "emotion": object{"type": "string"}, "pace": object{"type": "number"}}, "text", "voice")
 	add("orbit_pull", object{"after": object{"type": "integer", "minimum": 0}}, "after")
 	add("orbit_media", object{"offset": object{"type": "integer", "minimum": 0}, "job": object{"type": "string"}}, "offset")
 	add("orbit_preview", object{"film": object{"type": "object"}}, "film")
@@ -97,6 +98,16 @@ func (s *localShow) call(name string, args object) (object, error) {
 		return nil, fmt.Errorf("open the editor again, this view has expired")
 	}
 	switch name {
+	case "orbit_voice":
+		text, _ := args["text"].(string)
+		voice, _ := args["voice"].(string)
+		emotion, _ := args["emotion"].(string)
+		pace, _ := args["pace"].(float64)
+		wav, e := studioVoice(spokenLine{text, voice, emotion, pace})
+		if e != nil {
+			return nil, e
+		}
+		return object{"wav": base64.StdEncoding.EncodeToString(wav)}, nil
 	case "orbit_project":
 		raw, e := cutFiles.ReadFile("films/home.json")
 		if e != nil {
@@ -109,7 +120,7 @@ func (s *localShow) call(name string, args object) (object, error) {
 		return object{"film": f}, nil
 	case "orbit_edit":
 		op, ok := args["op"].(string)
-		if !ok || !strings.Contains(" select seek split trimL trimR earlier later remove undo format set ", " "+op+" ") || strings.Contains(op, " ") {
+		if !ok || !strings.Contains(" select seek split trimL trimR earlier later remove undo format set workspace newScene addShape setPart keyframe ", " "+op+" ") || strings.Contains(op, " ") {
 			return nil, fmt.Errorf("unsupported edit")
 		}
 		raw, e := json.Marshal(args)

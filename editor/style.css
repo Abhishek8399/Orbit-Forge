@@ -105,3 +105,36 @@ nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}
 nav button{min-width:0}
 @media(max-width:830px){nav{display:flex;flex-wrap:nowrap;overflow:auto}nav button{min-width:fit-content}}
 @media(max-width:620px){.media .bar{padding:0 6px}#add{padding:0 5px}}
+#spaces,.partBar{display:flex;align-items:center;gap:5px}
+#spaces{margin:0 14px 0 0;background:var(--base);padding:3px;border:1px solid var(--edge);border-radius:9px}
+#spaces button{min-height:28px;color:var(--dim)}
+#spaces button[aria-pressed=true],.partBar button[aria-pressed=true]{color:var(--gold);background:#36302a}
+.partBar>*{flex:1;min-width:0}.partBar small{color:var(--dim);text-align:right}
+.partBar select{width:60%}.keyButton{color:var(--gold);background:#302a24;border:1px solid #605139;flex:2}
+.treeNode,.meshNode{justify-content:flex-start;gap:9px;width:100%;background:transparent;padding:4px 8px;min-height:30px;color:#d4deec}
+.treeNode span{color:var(--gold)}.treeNode strong{font-size:13px;font-weight:550}
+.meshNode{display:block;overflow:hidden;text-overflow:ellipsis;text-align:left;color:var(--dim);font-size:12px;padding-left:14px}
+.meshTree{min-width:0}.treeNode.selected,.meshNode.selected{background:#263952;color:#fff;border-color:#375477}
+.hint,.meshTree small{color:var(--dim);font-size:13px}
+body[data-space=Scene] #picture canvas{cursor:grab;touch-action:none}
+body[data-space=Scene] #picture canvas:active{cursor:grabbing}
+#keyLabel,#keys,#mixLabels,#mixRows{display:none}
+body[data-space=Scene] #keyLabel,body[data-space=Scene] #keys{display:flex;position:relative;min-height:24px;align-items:center}
+body[data-space=Scene] #keys{background:repeating-linear-gradient(90deg,#1b2331 0 1px,#10151e 1px 2.5%)}
+.diamond{position:absolute;transform:translateX(-50%);color:var(--gold);padding:0 3px;min-height:22px;font-size:15px}
+body[data-space=Mixer] #mixLabels,body[data-space=Mixer] #mixRows{display:grid;gap:3px;padding:0}
+#mixLabels div,.trackRow{min-height:28px}
+.trackRow{display:flex;position:relative;overflow:hidden;align-items:center;background:#101725}
+.trackRow small{font-size:11px;padding-left:9px;color:#9facbf;white-space:nowrap}
+.cue{position:absolute;top:0;bottom:0;min-height:0;display:flex;justify-content:flex-start;overflow:hidden;padding:0 9px;font-size:11px;cursor:grab;background:#205267;touch-action:none}
+.cue.overlay{background:#4c4168}.cue.voice{background:#16524a}.cue.focused{border:1px solid var(--gold)}
+.cue.muted{opacity:.5}.cue span{z-index:1;pointer-events:none;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #07131c}
+.cue i{position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize;z-index:2;background:#ffffff25}
+.cue i:first-child{left:0}.cue i[data-edge=out]{right:0}.cue canvas{position:absolute;inset:0;width:100%;height:100%;opacity:.44;pointer-events:none}
+.cue:hover:not(:disabled){background:#285672}
+body[data-space=Mixer] .labels,body[data-space=Mixer] #sequence{grid-template-rows:25px 43px 24px 30px auto}
+body[data-space=Mixer] .timeline{max-height:42vh;overflow:auto}
+@media(max-width:1080px){#spaces{margin-right:0}#spaces button{padding:0 7px}.project{min-width:0}}
+@media(max-width:930px){header .project{display:none}#spaces{margin-right:auto}}
+@media(max-width:830px){.treeNode,.meshNode{width:auto;flex-shrink:0}.meshTree{display:flex;min-width:auto}#items input[type=search]{min-width:120px}#fields .partBar{grid-column:1/-1}}
+@media(max-width:560px){#spaces{margin:0}header>.actions{width:100%;justify-content:space-between}#spaces button{font-size:12px}}

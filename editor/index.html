@@ -12,6 +12,11 @@
 <header>
  <div class="brand"><svg viewBox="0 0 36 36" width="34" height="34" fill="none" aria-hidden="true"><circle cx="18" cy="18" r="11.4" stroke="currentColor" stroke-width="2.5"/><ellipse rx="18" ry="5.2" cx="18" cy="18" transform="rotate(-38 18 18)" stroke="currentColor" stroke-width="1.9"/><circle cx="27.5" cy="10" r="3" fill="currentColor"/></svg>Orbit Forge</div>
  <div class="project"><h1 id="project">New edit</h1><span id="state">Local project</span></div>
+ <div id="spaces" role="group" aria-label="Workspace">
+  <button id="cutRoom" aria-pressed="true">Edit</button>
+  <button id="sceneRoom" aria-pressed="false">Scene</button>
+  <button id="mixRoom" aria-pressed="false">Mixer</button>
+ </div>
  <div class="actions">
  <button id="undo" title="Undo (Ctrl Z)" aria-label="Undo" data-icon="undo" disabled></button>
  <button id="redo" title="Redo (Ctrl Y)" aria-label="Redo" data-icon="redo" disabled></button>
@@ -22,7 +27,7 @@
 </header>
 <main id="work">
  <section class="media">
- <div class="bar"><h2>Media</h2><button id="add" data-icon="plus">Import</button></div>
+ <div class="bar"><h2 id="libraryTitle">Media</h2><button id="add" data-icon="plus">Import</button></div>
  <input id="files" type="file" multiple hidden accept="video/*,audio/*,image/*,.json,.glb">
  <div id="items"></div>
  <div class="footnote" id="info">Drop video, audio, images or a project here.</div>
@@ -60,9 +65,9 @@
   <button id="remove" data-icon="trash" aria-label="Remove selected clip" title="Remove clip"></button>
  </div><div class="actions zoom"><span id="rate">24 fps</span><label>Zoom<input id="zoom" type="range" min="1" max="8" step=".25" value="1"></label></div></div>
  <div id="tracks">
-  <div class="labels"><div id="count">0 clips</div><div data-icon="video">Picture</div><div data-icon="text">Titles</div><div data-icon="audio">Sound</div></div>
+  <div class="labels"><div id="count">0 clips</div><div data-icon="video">Picture</div><div data-icon="text">Titles</div><div data-icon="audio">Sound</div><div id="keyLabel">Keyframes</div><div id="mixLabels"></div></div>
   <div id="scroller"><div id="sequence">
-   <div id="ticks"></div><div id="strip"></div><div id="titles"></div><div id="audioTrack"></div>
+   <div id="ticks"></div><div id="strip"></div><div id="titles"></div><div id="audioTrack"></div><div id="keys"></div><div id="mixRows"></div>
    <div id="needle"></div>
    <input id="scrub" type="range" min="0" max="1" step=".001" value="0" aria-label="Playhead">
   </div></div>

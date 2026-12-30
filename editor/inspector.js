@@ -16,7 +16,7 @@ function field(parent,target,key,descriptor,after=()=>{paint();timeline()}) {
     for(const value of type){const option=el('option',value||'None');option.value=value;input.append(option)}
   }else if(numeric){
     input.type='range';input.min=type;input.max=max;input.step=step;
-    out=el('output',String(target[key])+units);label.append(out);
+    out=el('output',String(+Number(target[key]).toFixed(3))+units);label.append(out);
   }else if(type==='textarea'){input.maxLength=500;input.rows=2}
   else input.type=type;
   input.value=target[key]??'';
@@ -34,6 +34,8 @@ function inspector() {
   const root=$('fields'),tabs=$('tabs'),c=chosen();
   root.replaceChildren();tabs.replaceChildren();
   $('selected').textContent=c?c.title:'Inspector';$('index').textContent=c?(selected+1)+' / '+project.clips.length:'';
+  if(workspace==='Scene')return sceneControls(root,tabs,c);
+  if(workspace==='Mixer')return mixControls(root,tabs,c);
   if(!c){root.append(el('p','Select a clip to adjust its picture and sound.'));return}
   for(const k of [...Object.keys(controls),'Acting','Activity']){
     const b=button(k,()=>{tab=k;inspector()},'');b.setAttribute('aria-pressed',String(k===tab));tabs.append(b);
@@ -46,7 +48,7 @@ function inspector() {
     return;
   }
   if(tab==='3D'){
-    const model=library.get(c.name)?.model;
+    const model=liveModel(c);
     if(!model){root.append(el('p','Import a self-contained GLB with geometry, embedded textures and optional animation.'),button('Import 3D model',()=>$('files').click()));return}
     root.append(el('p',model.triangles.toLocaleString()+' triangles · '+model.bones+' bones · '+model.morphs+' face and shape controls'));
     if(model.names.length)field(root,c,'animation',['Motion',['',...model.names]]);
@@ -108,9 +110,23 @@ function download(blob,name){
   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
 function downloadJSON(data,name){download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),name)}
-function saveEdit(){
-  downloadJSON({orbitCut:1,project},'orbit-edit.json');dirty=false;$('state').textContent='Edit downloaded';
-  notify('Keep the original files with this edit for reopening.');
+async function saveEdit(){
+  const snapshot=JSON.stringify(project),takes=[];
+  const used=new Set([...cues().map(t=>t.name),...project.clips.flatMap(c=>[c.name,c.track])]);
+  let embedded=0,external=0;
+  for(const name of used){
+    const blob=library.get(name)?.take;if(!blob)continue;
+    if(embedded+blob.size>9000000){download(blob,name);external++;continue}
+    const wav=new Uint8Array(await blob.arrayBuffer());let text='';
+    for(let i=0;i<wav.length;i+=16384)text+=String.fromCharCode(...wav.subarray(i,i+16384));
+    takes.push({name,data:btoa(text)});embedded+=blob.size;
+  }
+  const data=JSON.stringify({orbitCut:1,project:JSON.parse(snapshot),takes});
+  const file=new Blob([data],{type:'application/json'});
+  if(file.size>16000000){notify('Edit exceeds 16 MB. Split the project into shorter sections.',true);return}
+  download(file,'orbit-edit.json');
+  if(snapshot===JSON.stringify(project)){dirty=false;$('state').textContent='Edit downloaded'}
+  notify(external?'Keep the separate voice WAV downloads and original media with the edit.':takes.length?'Generated voices saved in the edit. Keep the original footage.':'Keep the original files with this edit for reopening.');
 }
 function modal(title,...children){
   pause();$('dialogTitle').textContent=title;$('sheet').replaceChildren(...children);
@@ -128,6 +144,13 @@ function checks(){
     if(c.gain===0&&!c.track)issues.push(label+'muted');
     for(const x of [c.plate,c.overlay,c.track])if(x&&!library.has(x))issues.push(label+'missing '+x);
   }
+  for(const [i,t] of cues().entries()){
+    const a=library.get(t.name),name='Layer '+(i+1)+' · '+t.name;
+    if(!a)issues.push(name+' — import the missing source');
+    else if(a.kind!=='photo'&&t.source+t.length>a.duration+.05)issues.push(name+' — the recording is too short');
+    if(t.start+t.length>total()+.001)issues.push(name+' — extends beyond the picture cut');
+  }
+  if(cues().some(t=>t.solo))issues.push('Solo is on. Other audio will be silent in the export.');
   if(project.needsRender)issues.push('The actor or camera settings have changed. Render the 3D project before final delivery.');
   return issues;
 }
@@ -196,6 +219,7 @@ function appendAsset(a){
   refresh();notify('Added '+a.name);thumbnails(a).catch(fail);
 }
 function checkProject(p){
+  checkStudioData(p);
   if(!p||!['9:16','16:9','1:1','4:5'].includes(p.format)||!Number.isInteger(p.fps)||p.fps<1||p.fps>120||!Array.isArray(p.clips)||!p.clips.length||p.clips.length>4096)throw Error('Invalid project format, fps or clips.');
   const defaults=blank('','',0,1);
   for(const c of p.clips){
@@ -219,7 +243,8 @@ async function importFiles(files){
       if(!kind||file.type.includes('svg'))throw Error('Choose a raster photo, video, audio or JSON file.');
       if(library.has(file.name))throw Error(file.name+' is already loaded. Use a distinct filename.');
       const a=await loadAsset(file.name,file,kind);
-      if(project.clips.some(c=>[c.name,c.plate,c.overlay,c.track].includes(file.name))){refresh();thumbnails(a).catch(fail);notify('Relinked '+file.name)}
+      if(cues().some(c=>c.name===file.name)||project.clips.some(c=>[c.name,c.plate,c.overlay,c.track].includes(file.name))){refresh();thumbnails(a).catch(fail);notify('Relinked '+file.name)}
+      else if(workspace==='Mixer'&&a.kind!=='model'&&chosen())addMixAsset(a);
       else appendAsset(a);
     }catch(e){fail(e)}
   }
@@ -228,7 +253,16 @@ async function importFiles(files){
       if(file.size>16000000)throw Error('Edit is larger than 16 MB.');
       const doc=JSON.parse(await file.text());
       if(doc.orbitCut===1){
-        checkProject(doc.project);remember();project=doc.project;selected=pos=0;
+        checkProject(doc.project);await prepareScenes(doc.project);
+        if(doc.takes!==undefined&&(!Array.isArray(doc.takes)||doc.takes.length>256))throw Error('Invalid project voice list.');
+        for(const take of doc.takes||[]){
+          if(!/^Voice-[a-f0-9]{8}\.wav$/.test(take.name)||typeof take.data!=='string')throw Error('Invalid saved voice.');
+          if(library.has(take.name))continue;
+          const bytes=bytes64(take.data);
+          if(new TextDecoder().decode(bytes.slice(0,4))!=='RIFF'||new TextDecoder().decode(bytes.slice(8,12))!=='WAVE')throw Error('Expected an embedded WAV recording.');
+          const wav=new Blob([bytes],{type:'audio/wav'});(await loadAsset(take.name,wav,'sound')).take=wav;
+        }
+        remember();project=doc.project;selected=pos=0;
         refresh();notify(checks().length?'Project loaded. Review missing media and relink by importing the original filenames.':'Edit loaded.');
       }else{
         checkFilm(doc);remember();project.film=doc;project.clips.forEach((c,i)=>c.shot=doc.shots[i]?.id);
@@ -238,7 +272,7 @@ async function importFiles(files){
   }
 }
 function on(id,fn){$(id).onclick=fn}
-on('add',()=>$('files').click());on('empty',()=>$('files').click());
+on('add',()=>workspace==='Scene'?newScene():$('files').click());on('empty',()=>$('files').click());
 $('files').onchange=e=>{importFiles(e.target.files).catch(fail);e.target.value=''};
 document.addEventListener('dragover',e=>e.preventDefault());
 document.addEventListener('drop',e=>{e.preventDefault();if(!busy)importFiles(e.dataTransfer.files).catch(fail)});

@@ -81,8 +81,9 @@ function locate(t) {
 }
 function seek(t,follow=true) {
   pos=clamp(Number(t)||0,0,total());
+  $('toggleKey')?.updateLabel();
   const here=locate(pos);
-  if(follow&&here.clip&&here.i!==selected){selected=here.i;inspector();mark()}
+  if(follow&&here.clip&&here.i!==selected){selected=here.i;if(workspace==='Scene'){targetId='camera';mediaList();keyTrack()}inspector();mark()}
   $('now').textContent=fmt(pos);$('scrub').value=pos;
   $('needle').style.left=(100*pos/(total()||1))+'%';
   if(running&&$('zoom').value>1) {
@@ -101,6 +102,7 @@ function audioEngine(){
 function sync({clip:c,local=0,i}) {
   const active=new Map();
   if(c){active.set(c.name,[c.in+local,c.gain/100]);if(c.track)active.set(c.track,[c.trackIn+local,c.trackGain/100])}
+  syncMix(c,local,active);
   for(const [name,a] of library){
     if(a.kind==='photo'||a.kind==='model')continue;
     const media=a.el,pair=active.get(name);
@@ -121,6 +123,7 @@ function sync({clip:c,local=0,i}) {
 }
 function pause() {
   running=false;cancelAnimationFrame(raf);
+  stopMix();
   for(const a of library.values())if(a.kind!=='photo'&&a.kind!=='model')a.el.pause();
   icon($('play'),'play');$('play').setAttribute('aria-label','Play');
 }
@@ -148,7 +151,8 @@ function imageLayer(a,fit,x,y,w,h,angle=0) {
   ctx.drawImage(a.el,-sw*k/2,-sh*k/2,sw*k,sh*k);ctx.restore();
 }
 function paint() {
-  const {clip:c,local}=locate(pos),w=canvas.width,h=canvas.height;
+  const {clip,local}=locate(pos),w=canvas.width,h=canvas.height;
+  const c=clip&&poseAt(clip,clip.in+local);
   ctx.fillStyle=c?.background||'#080b10';ctx.fillRect(0,0,w,h);
   if(!c)return;
   imageLayer(library.get(c.plate),'Fill',w/2,h/2,w,h);
@@ -156,20 +160,22 @@ function paint() {
   ctx.filter='brightness('+c.brightness+'%) contrast('+c.contrast+'%) saturate('+c.saturation+'%) hue-rotate('+c.hue+'deg) blur('+c.blur+'px)';
   ctx.globalAlpha=c.opacity/100;
   const scale=(c.zoom+c.motion*local/duration(c))/100;
-  const source=library.get(c.name);
-  if(source?.model){
+  const source=library.get(c.name),model=liveModel(c);
+  if(model){
     const track=library.get(c.track);
     let energy=0;
     if(track?.peaks?.length){
       const rate=track.peaks.length/track.duration,idx=Math.floor((c.trackIn+local)*rate),radius=Math.max(1,Math.floor(rate*.042));
       for(let k=-radius;k<=radius;k++)energy+=(track.peaks[idx+k]||0)*(1-Math.abs(k)/radius)/radius;
     }
-    const picture=source.model.draw(c.in+local,c,energy);
-    const side=scale*(source.model.portrait?h:(c.fit==='Fill'?Math.max(w,h):Math.min(w,h)));
+    const picture=model.draw(c.in+local-(c.liveFirst||0),c,Math.max(energy,voiceLevel()));
+    const side=scale*(model.portrait?h:(c.fit==='Fill'?Math.max(w,h):Math.min(w,h)));
     ctx.save();ctx.translate(w*(.5+c.x/100),h*(.5+c.y/100));ctx.rotate(c.rotate*Math.PI/180);
-    ctx.drawImage(picture,-side/2,-side/2,side,side);ctx.restore();
+    const width=side*picture.width/picture.height;
+    ctx.drawImage(picture,-width/2,-side/2,width,side);ctx.restore();
   }else imageLayer(source,c.fit,w*(.5+c.x/100),h*(.5+c.y/100),w*scale,h*scale,c.rotate);
   ctx.restore();
+  compositeTracks(w,h);
   imageLayer(library.get(c.overlay),'Fit',w*c.overlayX/100,h*c.overlayY/100,w*c.overlaySize/100,h*c.overlaySize/100);
   if(c.caption) {
     ctx.save();const size=Math.round(Math.min(w,h)*c.fontSize/100);
@@ -251,6 +257,7 @@ function choose(i) {
   if(busy)return;
   pause();selected=i;
   const c=chosen();seek(offset(i)+Math.min(.23,duration(c)*.35),false);
+  if(workspace==='Scene'){targetId='camera';mediaList();keyTrack()}
   inspector();mark();
 }
 function mark() {
@@ -266,16 +273,17 @@ function button(text,fn,cls='sub'){
 }
 function mediaList() {
   const root=$('items');root.replaceChildren();
+  if(workspace==='Scene')return sceneTree(root);
   const addRow=(name,c,i)=>{
     const a=library.get(c.name);
-    const b=button('',()=>i<0?appendAsset(a):choose(i),'asset');
+    const b=button('',()=>workspace==='Mixer'&&a&&a.kind!=='model'?addMixAsset(a):i<0?appendAsset(a):choose(i),'asset');
     const thumb=el('span',undefined,'thumb'),pic=thumbnail(c);
     if(pic)thumb.style.backgroundImage='url("'+pic+'")';else icon(thumb,a?.kind==='sound'?'audio':'video');
-    const info=el('span');info.append(el('strong',name),el('small',i<0?'Add to cut':fmt(duration(c))));
+    const info=el('span');info.append(el('strong',name),el('small',i<0?(workspace==='Mixer'?'Add at playhead':'Add to cut'):fmt(duration(c))));
     b.append(thumb,info);b.dataset.clip=i;root.append(b);
   };
   project.clips.forEach((c,i)=>addRow(c.title,c,i));
-  for(const a of library.values())if(!project.clips.some(c=>c.name===a.name))addRow(a.name,blank(a.name,a.name,0,a.duration),-1);
+  for(const a of library.values())if(!a.stem&&!project.clips.some(c=>c.name===a.name))addRow(a.name,blank(a.name,a.name,0,a.duration),-1);
   $('info').textContent=library.size?'Drop a GLB, clip, photo or sound here.':'Import video, audio, photos, GLB models or a project.';
   mark();
 }
@@ -304,7 +312,7 @@ function timeline(){
     for(const b of [segment,title,sound])b.style.width=100*duration(c)/len+'%';
     $('strip').append(segment);$('titles').append(title);$('audioTrack').append(sound);
   });
-  mark();
+  keyTrack();mixTimeline();mark();
 }
 function refresh(){
   selected=clamp(selected,0,Math.max(0,project.clips.length-1));
@@ -315,7 +323,7 @@ function refresh(){
   $('empty').hidden=!!chosen();$('picture').hidden=!chosen();
   for (const id of ['export','save','review','play','still','back','forward','trimL','trimR','split','remove','scrub'])$(id).disabled=!chosen();
   $('undo').disabled=!historyBack.length;$('redo').disabled=!historyNext.length;
-  mediaList();timeline();inspector();seek(pos,false);
+  initializeSpaces();mediaList();timeline();inspector();seek(pos,false);
 }
 function change(kind) {
   if(!chosen()||busy)return;
@@ -325,7 +333,7 @@ function change(kind) {
   if(kind==='earlier'&&!i||kind==='later'&&i===list.length-1)return;
   remember();
   switch(kind){
-    case 'split':list.splice(i+1,0,{...c,in:point,trackIn:c.trackIn+point-c.in,title:c.title+' · B'});c.out=point;selected++;break;
+    case 'split':list.splice(i+1,0,{...clone(c),in:point,trackIn:c.trackIn+point-c.in,title:c.title+' · B'});c.out=point;selected++;break;
     case 'trimL':c.trackIn+=point-c.in;c.in=point;pos=offset(i);break;
     case 'trimR':c.out=point;pos=offset(i)+duration(c)-frame();break;
     case 'remove':list.splice(i,1);selected=Math.max(0,Math.min(i,list.length-1));pos=offset(selected);break;

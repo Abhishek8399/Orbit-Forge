@@ -16,7 +16,7 @@ var cutFiles embed.FS
 
 func editorPage(data object) (string, error) {
 	parts := map[string]string{}
-	for _, name := range []string{"index.html", "style.css", "cut.js", "inspector.js", "host.js", "model.bundle.js"} {
+	for _, name := range []string{"index.html", "style.css", "cut.js", "inspector.js", "scene.js", "mix.js", "host.js", "model.bundle.js"} {
 		b, e := cutFiles.ReadFile("editor/" + name)
 		if e != nil {
 			return "", e
@@ -27,10 +27,12 @@ func editorPage(data object) (string, error) {
 	if e != nil {
 		return "", e
 	}
-	return strings.NewReplacer("/* ORBIT_STYLE */", parts["style.css"], "/* ORBIT_BOOT */", "window.orbitProject="+string(init)+";", "/* ORBIT_SCRIPT */", parts["model.bundle.js"]+"\n"+parts["cut.js"]+"\n"+parts["inspector.js"]+"\n"+parts["host.js"]).Replace(parts["index.html"]), nil
+	program := strings.Join([]string{parts["model.bundle.js"], parts["cut.js"], parts["inspector.js"], parts["scene.js"], parts["mix.js"], parts["host.js"]}, "\n")
+	boot := "window.orbitProject=" + string(init) + ";"
+	return strings.NewReplacer("/* ORBIT_STYLE */", parts["style.css"], "/* ORBIT_BOOT */", boot, "/* ORBIT_SCRIPT */", program).Replace(parts["index.html"]), nil
 }
 
-func projectData(path, cache string) (object, error) {
+func projectData(path, cache string, layers bool) (object, error) {
 	ed, e := compileFilm(path, cache)
 	if e != nil {
 		return nil, e
@@ -43,7 +45,11 @@ func projectData(path, cache string) (object, error) {
 	for _, c := range ed.cuts {
 		shots = append(shots, object{"id": c.id, "seconds": float64(c.frames) / float64(ed.film.FPS)})
 	}
-	return object{"film": source, "shots": shots, "fps": ed.film.FPS, "revision": ed.revision}, nil
+	data := object{"film": source, "shots": shots, "fps": ed.film.FPS, "revision": ed.revision}
+	if layers {
+		data["layers"], e = ed.productionLayers()
+	}
+	return data, e
 }
 
 func editorCLI(args []string) error {
@@ -54,6 +60,7 @@ func editorCLI(args []string) error {
 	voice := fs.String("voice", "", "optional portrait dialogue WAV")
 	out := fs.String("o", "", "new standalone HTML editor")
 	reel := fs.Bool("reel", false, "open as vertical social edit")
+	layers := fs.Bool("layers", false, "embed live 3D shots and separate voice and effects for in-studio editing")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -61,12 +68,15 @@ func editorCLI(args []string) error {
 		return fmt.Errorf("use editor -o cut.html [-movie clip.mp4 -film film.json] [-reel]")
 	}
 	data := object{}
+	if *layers && *project == "" {
+		return fmt.Errorf("use -layers with -film and its matching -movie")
+	}
 	if *project != "" {
 		if *movie == "" {
 			return fmt.Errorf("pair -film with a matching -movie")
 		}
 		var e error
-		data, e = projectData(*project, filepath.Join(filepath.Dir(*project), ".orbit-cache"))
+		data, e = projectData(*project, filepath.Join(filepath.Dir(*project), ".orbit-cache"), *layers)
 		if e != nil {
 			return e
 		}

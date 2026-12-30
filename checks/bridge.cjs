@@ -63,6 +63,12 @@ async function tool(name,args={}){
   assert.equal(await app.locator('textarea').inputValue(),'पहली बारिश');
   await app.locator('nav').getByText('Activity',{exact:true}).click();
   await page.screenshot({path:'out/bridge.png'});
+  for(const change of [{op:'newScene'},{op:'addShape',value:'Sphere'},{op:'setPart',field:'x',value:.25},{op:'keyframe'}])
+    await tool('orbit_edit',{session,...change});
+  await app.getByText(/Claude applied keyframe/).waitFor({timeout:18000});
+  assert.equal(await app.locator('.treeNode').count(),5);
+  assert.equal(await app.locator('.diamond').count(),1);
+  assert.equal(await app.locator('input[name=x]').inputValue(),'0.25');
   const preview=await tool('orbit_preview',{session,film:{version:2,width:256,height:144,fps:24,detail:12,shots:[{id:'sphere',seconds:.25,objects:[{shape:'sphere',mat:'amber'}]}]}});
   let done;
   for(let i=0;i<50;i++){
@@ -74,6 +80,6 @@ async function tool(name,args={}){
   const media=await tool('orbit_media',{session,job:done.job,offset:0});
   assert.equal(Buffer.from(media.structuredContent.data,'base64').toString('ascii',4,8),'ftyp');
   assert.deepEqual(errors,[]);
-  console.log('MCP handshake, sandboxed view, five-shot media, four live edits and native GPU preview passed',done.size);
+  console.log('MCP handshake, sandboxed view, five-shot media, eight edits including a native 3D part and key, and GPU preview passed',done.size);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>cli.stdin.end());

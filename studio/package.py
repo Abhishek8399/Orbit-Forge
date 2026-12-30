@@ -1,4 +1,4 @@
-"""Assemble private Windows release artifacts from the tested build, preserving old outputs."""
+"""Assemble Windows release artifacts from the tested build, preserving old outputs."""
 from pathlib import Path
 import argparse
 import hashlib
@@ -55,7 +55,8 @@ def bridge(dest):
 
 def release(dest):
     media = {"First-Rain-HD.mp4":"gallery/first-rain.mp4", "First-Rain-HD.srt":"gallery/first-rain.srt",
-             "Hindi-Portrait.mp4":"gallery/portrait.mp4", "Cut-Room.png":"gallery/cut-room.png"}
+             "Hindi-Portrait.mp4":"gallery/portrait.mp4", "Cut-Room.png":"gallery/cut-room.png",
+             "Scene.png":"gallery/scene.png", "Mixer.png":"gallery/mixer.png"}
     for name,source in media.items():
         with (ROOT/source).open("rb") as f, (dest/name).open("xb") as o:
             shutil.copyfileobj(f,o)
@@ -67,7 +68,8 @@ def release(dest):
             put(z,p,"orbitforge/"+p.relative_to(ROOT).as_posix())
     with zipfile.ZipFile(dest/"Orbit-Forge-Studio-Windows.zip","x",compression=zipfile.ZIP_DEFLATED,compresslevel=3) as z:
         runtime(z, "Orbit-Forge/")
-        for name in ["Orbit-Studio.html","Orbit-Forge.mcpb","First-Rain-HD.mp4","First-Rain-HD.srt","Hindi-Portrait.mp4","Cut-Room.png"]:
+        put(z,ROOT/"studio/Open-Studio.cmd","Orbit-Forge/Open-Studio.cmd")
+        for name in ["Orbit-Studio.html","Orbit-Forge.mcpb",*media]:
             put(z,dest/name,"Orbit-Forge/"+name)
         for name in ["README.md","STUDIO.md","START-HERE.txt","CLAUDE.md","SCENE.md","VALIDATION.md"]:
             put(z,ROOT/name,"Orbit-Forge/"+name)

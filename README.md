@@ -2,6 +2,14 @@
 
 **Write a scene once. Render images, animation and editable 3D models on your computer.**
 
+**[Download Orbit Forge Studio for Windows x64](https://github.com/Abhishek8399/Orbit-Forge/releases/download/v2.0.0-preview.2/Orbit-Forge-Studio-Windows.zip)** · [All downloads and checksums](https://github.com/Abhishek8399/Orbit-Forge/releases/tag/v2.0.0-preview.2)
+
+Extract the ZIP and launch **Open-Studio.cmd** for the complete local editor with voice generation. To try the editor without launching an executable, open **Orbit-Studio.html**. The **Edit**, **Scene** and **Mixer** workspaces share a single timeline and undo history.
+
+![Orbit Forge Scene workspace with editable geometry and material controls](gallery/scene.png)
+
+Choose **Scene → New scene** to build with seven mesh primitives. Move the playhead between keyframes and edit a transform for live animation. Choose **Mixer → Voice** for Hindi or English narration. The renderer and editing workspaces run inside Orbit Forge without a separate modeling or video application.
+
 The **2.0 preview** adds an interactive video and 3D editor, an MCP Apps connector, a multi-shot film compiler, local Hindi and English speech, a GPU rasterizer and native stereo MP4 delivery. The original Go CPU renderer and scene commands still work. The optional Windows studio pack supplies offline speech and GPU support.
 
 ![Orbit Forge Cut Room showing a detailed 3D portrait, six shots, controls and a sound waveform](gallery/cut-room.png)

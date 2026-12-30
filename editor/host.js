@@ -11,7 +11,7 @@ function rpc(method,params,timeout=12000){
   });
 }
 async function tool(name,args={}){
-  const result=await rpc('tools/call',{name,arguments:args},30000);
+  const result=await rpc('tools/call',{name,arguments:args},name==='orbit_voice'?120000:30000);
   if(result.isError)throw Error(result.content?.[0]?.text||'Host declined the edit');
   return result.structuredContent;
 }
@@ -19,6 +19,25 @@ async function applyAction(a){
   if(!a||typeof a.op!=='string'||busy)return false;
   const n=a.value;
   switch(a.op){
+    case 'workspace':if(!['Edit','Scene','Mixer'].includes(n))throw Error('Unknown workspace.');changeSpace(n);break;
+    case 'newScene':newScene();break;
+    case 'addShape':if(!shapes.includes(n)||!chosen()||!liveModel(chosen()))throw Error('Choose a 3D scene and a supported shape.');changeSpace('Scene');addShape(chosen(),n);break;
+    case 'setPart':{
+      const obj=activeObject(chosen());
+      if(!obj)throw Error('Select or add a part first.');
+      if(a.field==='color'&&typeof n==='string'&&/^#[0-9a-f]{6}$/i.test(n)){remember();obj.color=n}
+      else{
+        const bounds={x:[-2,2],y:[-2,2],z:[-2,2],rx:[-360,360],ry:[-360,360],rz:[-360,360],sx:[.01,3],sy:[.01,3],sz:[.01,3],rough:[0,1],metal:[0,1],glow:[0,2],taper:[-1.8,1.8],twist:[-360,360],bevel:[0,.49]};
+        if(!Object.hasOwn(bounds,a.field)||!Number.isFinite(n)||n<bounds[a.field][0]||n>bounds[a.field][1])throw Error('Invalid part control or value.');
+        remember();obj[a.field]=n;
+        if(obj.keys?.length)recordKey(obj,objectKeys,nowIn(chosen()));
+      }
+      refresh();break;
+    }
+    case 'keyframe':{
+      const c=chosen();if(!c||!liveModel(c))throw Error('Select a 3D shot.');
+      const obj=activeObject(c);remember();recordKey(obj||c,obj?objectKeys:cameraKeys,nowIn(c));refresh();break;
+    }
     case 'select':if(!Number.isInteger(n)||!project.clips[n])throw Error('Shot does not exist.');choose(n);break;
     case 'seek':if(typeof n!=='number'||n<0||n>total())throw Error('Seek outside cut.');pause();seek(n);break;
     case 'split':case 'trimL':case 'trimR':case 'earlier':case 'later':case 'remove':{
@@ -45,7 +64,9 @@ async function applyAction(a){
       const [,type,max]=desc;
       if(typeof type==='number'?typeof n!=='number'||!Number.isFinite(n)||n<type||n>max:
         Array.isArray(type)?!type.includes(n):typeof n!=='string'||n.length>500||type==='color'&&!/^#[\da-f]{6}$/i.test(n))throw Error('Invalid edit value.');
-      remember();chosen()[a.field]=n;refresh();break;
+      remember();chosen()[a.field]=n;
+      if(chosen().keys?.length&&cameraKeys.includes(a.field))recordKey(chosen(),cameraKeys,nowIn(chosen()));
+      refresh();break;
     }
     default:throw Error('Unsupported edit operation.');
   }
@@ -81,11 +102,12 @@ function bytes64(text){
 async function openProgram(data,blob){
   if(!blob)return;
   const name=data.name||'First Rain.mp4',a=await loadAsset(name,blob,'video');
-  project.film=data.film||null;project.fps=data.fps||24;project.format=data.reel?'9:16':'16:9';
+  project.film=data.film?clone(data.film):null;project.fps=data.fps||24;project.format=data.reel?'9:16':'16:9';
   let cursor=0;
   project.clips=(data.shots||[{id:name,seconds:a.duration}]).map((s,i)=>{
     const next=Math.min(a.duration,cursor+s.seconds);
     const c=blank(name,s.id.charAt(0).toUpperCase()+s.id.slice(1),cursor,next);
+    if(data.layers){c.dialogueGain=100;c.effectsGain=100}
     c.shot=s.id;if(data.reel)c.fit='Fill';
     cursor=next;return c;
   }).filter(c=>duration(c)>0);
@@ -177,6 +199,7 @@ async function bootEditor(){
   refresh();
   if(boot.media){
     const data=bytes64(boot.media);delete boot.media;
+    if(boot.layers)await loadStems(boot.layers);
     await openProgram(boot,new Blob([data],{type:'video/mp4'}));
   }
   if(boot.portrait){

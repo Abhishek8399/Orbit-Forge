@@ -1,5 +1,15 @@
 # Orbit Forge Studio 2.0 preview verification
 
+## Preview 2
+
+The Windows x64 build passed 24 Go tests with 70.5% statement coverage and `go vet ./...`. The new tests exercise the local voice endpoint's Host and Origin restrictions, unknown fields, payload size and method boundaries, plus embedded animated geometry and separate voice and sound-effect samples.
+
+The Edge test in `checks/studio.cjs` launched the local application, added a scene, changed a mesh, keyed a transform, switched a film shot into live 3D, and generated Hindi narration. It mixed two overlapping sounds, split a layer, toggled mute and solo, saved and reopened a project with a generated WAV and checked horizontal fit across desktop and phone layouts. The standalone six-clip browser test also passed with zero HTTP requests. The MCPB manifest passed schema validation. A signed-in Claude installation and a human voice-quality assessment remain unverified.
+
+The extracted Preview 2 extension passed an MCP Apps host test with eight live operations, including creating a 3D scene, adding a sphere, moving it and setting a key. A separate GPU preview was rendered using the extracted executable.
+
+## Preview 1
+
 Test machine — Windows x64, Intel Core i7-1265U, Iris Xe Graphics, 12 logical processors. Local timings describe this machine and these inputs only.
 
 - Go 1.22.0 ran 22 tests via `go test -count=1 -cover -v ./...` with 70.2% statement coverage. `go vet ./...` passed. The Windows tests include H.264 and AAC output. The non-Windows core was cross-compiled for Linux amd64. No Linux runtime or macOS checks were performed.

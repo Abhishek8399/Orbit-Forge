@@ -1,5 +1,26 @@
 # Orbit Forge Studio · Windows x64 preview
 
+## Start the complete local app
+
+Extract the full Windows x64 ZIP. Run **Open-Studio.cmd** from the extracted directory. It launches the included executable and opens the editor in your browser. You can also run `.\orbitforge.exe studio` in PowerShell. The speech service binds to an ephemeral port on 127.0.0.1 only. Keep the window open and press Ctrl+C to stop it when finished. The local page only accepts voice requests from its own browser origin. Studio has no upload, library browsing or remote desktop endpoint.
+
+### Scene
+
+1. Select **Scene** in the top bar. Use **New scene** for an animated example or select **Reply** on the timeline and choose **Edit this shot in 3D**. The switch keeps the source audio. The live materials and lighting can differ from the rendered movie. Choose **Camera & lights → Use original footage** to switch back.
+2. Use **+ Add** for a box, sphere, cylinder, cone, ring, knot or crystal. Select the part in the tree or click it in the viewport. Drag to move it. Shift-drag or select the camera to orbit. Adjust position, rotation and scale. Shape controls provide twist, taper and rounded box corners. Material controls include color, roughness, metallic response, emission and wireframe.
+3. Select **Add key**. Scrub to another time in the same clip. Changing a transform records the next key. Choose smooth, linear or hold interpolation. Select a diamond to return to a key. Camera angle, zoom, lighting and expression strength also support keys. Click the play button to review. Splitting keeps the original animation clock.
+4. Imported models retain embedded animation and shape controls where present. Use mesh search to isolate or recolor surfaces. The editor operates on objects and materials. It does not provide arbitrary topology editing, skeletal rig construction, sculpt brushes or general physics simulation.
+
+### Mixer
+
+Select **Mixer → Voice**. Enter one line, pick a Hindi or English voice, delivery and pace, then generate. The clip begins at the playhead and is trimmed to the remaining picture duration. Use **Voice → Save** for the complete WAV. New speech is available in the local launcher and the compatible desktop connector. The standalone HTML can play, import and mix existing recordings without a service.
+
+Click a video, image or recording in Media to place it at the playhead. Drag the layer to reposition it or drag either end to trim. Use Tracks for level, pan, fades, mute, solo, overlay positioning and splitting. Choose the active layer by name when clips overlap. Extra layers use absolute timeline times. If the underlying picture is shortened, run Review for layers outside the cut. **Levels** adjusts the included film's dialogue and effects separately from the extra tracks.
+
+Save edit embeds up to 9 MB of referenced generated WAVs. Larger generated takes are downloaded separately. Preserve the original media and all separate WAVs alongside the project. Saved live film shots require the same layered HTML for reopening.
+
+To prepare a custom interactive shot, use `.\orbitforge.exe editor -movie out\review.mp4 -film films\home.json -layers -o out\editable.html` after rendering its matching preview. The optional layer data contains animated shot meshes and two stereo stems. It has a 128 MiB source budget. Use shorter sequences for long films. The lightweight chat demo starts with ordinary footage. Scene creation and GLB import also work in that view.
+
 ## Watch the first edit
 
 Extract the complete Windows ZIP to a short, writable path. Open **Orbit-Studio.html** in Edge or Chrome with WebGL 2 enabled. It opens on a talking 3D portrait. Press Space and try **3D → Orbit** while it speaks. Scrub to the beginning for a five-shot Hindi short. The portrait and the five-shot film are separate demonstrations. The standalone file embeds its own media and works offline.

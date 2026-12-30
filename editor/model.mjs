@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 let renderer, environment;
 function device(){
@@ -38,13 +39,19 @@ export async function load(file){
   const manager=new THREE.LoadingManager();
   manager.setURLModifier(url=>{if(!url.startsWith('blob:'))throw Error('Only embedded model data is allowed.');return url});
   const asset=await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes,'');
+  return buildScene(asset);
+}
+export function stage(){
+  return buildScene({scene:new THREE.Group(),animations:[],blank:true});
+}
+function buildScene(asset){
   const r=device(),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(32,1,.01,200);
   camera.position.set(0,0,4.1);camera.lookAt(0,0,0);
   scene.environment=environment;scene.environmentIntensity=.52;
   const pivot=new THREE.Group(),model=asset.scene;
   const bounds=new THREE.Box3().setFromObject(model,true);
   const size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
-  const denom=Math.max(size.x,size.y,size.z);
+  const denom=asset.blank?1:Math.max(size.x,size.y,size.z);
   if(!Number.isFinite(denom)||denom<1e-8)throw Error('The model has no visible geometry.');
   const sc=1.93/denom;
   const mount=new THREE.Group();mount.scale.setScalar(sc);mount.position.copy(center).multiplyScalar(-sc);
@@ -102,9 +109,67 @@ export async function load(file){
     for(const [k,i] of Object.entries(o.morphTargetDictionary||{}))morphs.push({o,i,key:normalize(k),base:o.morphTargetInfluences[i]});
   });
   const mixer=new THREE.AnimationMixer(model),actions=asset.animations.map(a=>mixer.clipAction(a));
+  const originals=[],extras=new Map(),ray=new THREE.Raycaster(),shotLens=new THREE.PerspectiveCamera();
+  let eye=camera;
+  model.traverse(o=>{
+    if(o.isMesh){
+      o.userData.orbitIndex=originals.length;
+      originals.push({o,mat:o.material,name:o.name||o.material?.name||'Mesh '+(originals.length+1),show:o.visible});
+    }
+  });
+  const changed=new Set();
+  function arrange(c){
+    for(const i of changed){
+      const rec=originals[i];
+      rec.o.visible=rec.show;rec.o.material=rec.mat;
+    }
+    changed.clear();
+    for(const edit of c.surfaces||[]){
+      const rec=originals[edit.i];
+      if(!rec)continue;
+      changed.add(edit.i);rec.o.visible=!edit.hidden;
+      if(edit.color&&rec.mat?.isMeshStandardMaterial){
+        rec.tint??=rec.mat.clone();rec.tint.color.set(edit.color);
+        rec.tint.metalness=edit.metal;rec.tint.roughness=edit.rough;rec.o.material=rec.tint;
+      }
+    }
+    const items=c.objects||[];
+    for(const [id,m] of extras)if(!items.some(x=>x.id===id)){
+      pivot.remove(m);m.material.dispose();m.geometry.dispose();extras.delete(id);
+    }
+    for(const item of items){
+      let m=extras.get(item.id);
+      const shape=[item.shape,item.taper,item.twist,item.bevel].join('/');
+      if(!m){
+        m=new THREE.Mesh(undefined,new THREE.MeshStandardMaterial());
+        m.castShadow=m.receiveShadow=true;m.userData.objectID=item.id;
+        pivot.add(m);extras.set(item.id,m);
+      }
+      if(m.userData.shape!==shape){
+        m.geometry.dispose();m.geometry=geometry(item);m.userData.shape=shape;
+      }
+      m.visible=!item.hidden;
+      m.position.set(item.x,item.y,item.z);
+      m.scale.set(item.sx,item.sy,item.sz);
+      m.rotation.set(item.rx*Math.PI/180,item.ry*Math.PI/180,item.rz*Math.PI/180);
+      m.material.color.set(item.color);m.material.roughness=item.rough;m.material.metalness=item.metal;
+      m.material.wireframe=item.wire;m.material.emissive.set(item.color);m.material.emissiveIntensity=item.glow;
+    }
+  }
+  function pick(x,y){
+    ray.setFromCamera(new THREE.Vector2(x,y),eye);
+    for(const hit of ray.intersectObject(pivot,true)){
+      if(!hit.object.visible)continue;
+      const d=hit.object.userData;
+      if(d.objectID)return d.objectID;
+      if(Number.isInteger(d.orbitIndex))return 'mesh-'+d.orbitIndex;
+    }
+    return 'camera';
+  }
   const names=asset.animations.map((a,i)=>String(i+1)+' · '+(a.name||'Take'));
   let playing=-1;
   function draw(t,c,energy=0){
+    arrange(c);
     for(const m of morphs)m.o.morphTargetInfluences[m.i]=m.base;
     const index=names.indexOf(c.animation);
     if(index!==playing){
@@ -126,16 +191,49 @@ export async function load(file){
     const rad=Math.PI/180;
     pivot.rotation.set((c.pitch+(portrait?1.3*Math.sin(t*2.3):0))*rad,(c.yaw+c.turn*t+(portrait?3.2*Math.sin(t*1.45):0))*rad,0,'YXZ');
     pivot.position.y=c.lift/100;
-    floor.position.y=-size.y*sc/2-.002+c.lift/100;
+    floor.position.y=(asset.blank?-.79:-size.y*sc/2-.002)+c.lift/100;
     floor.visible=c.shadow&&!portrait;
     key.position.set(Math.sin(c.lightAngle*rad)*5,4,Math.cos(c.lightAngle*rad)*5);
     key.intensity=c.keyPower/100*2.9;r.toneMappingExposure=c.exposure/100;
-    const dim=c.resolution===2?1536:896;
-    if(r.domElement.width!==dim)r.setSize(dim,dim,false);
-    camera.zoom=c.dolly/100;camera.updateProjectionMatrix();
-    r.render(scene,camera);
+    eye=camera;
+    if(c.liveShot&&asset.cameras?.length){
+      const source=asset.cameras[0];
+      pivot.updateMatrixWorld(true);
+      shotLens.position.copy(pivot.worldToLocal(source.getWorldPosition(new THREE.Vector3())));
+      shotLens.quaternion.copy(pivot.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(source.getWorldQuaternion(new THREE.Quaternion()));
+      shotLens.aspect=source.aspect;shotLens.fov=source.fov;shotLens.near=.0001;shotLens.far=1000;
+      eye=shotLens;
+    }
+    const dim=c.resolution===2?1536:896, width=Math.min(3072,Math.round(dim*eye.aspect));
+    if(r.domElement.width!==width||r.domElement.height!==dim)r.setSize(width,dim,false);
+    eye.zoom=c.dolly/100;eye.updateProjectionMatrix();
+    r.render(scene,eye);
     return r.domElement;
   }
-  return {draw,names,bones,portrait,triangles:Math.round(triangles),morphs:new Set(morphs.map(m=>m.key)).size,
+  return {draw,names,bones,portrait,pick,meshes:originals.map(x=>({name:x.name,color:'#'+(x.mat?.color?.getHexString()||'ffffff'),metal:x.mat?.metalness??0,rough:x.mat?.roughness??.6})),triangles:Math.round(triangles),morphs:new Set(morphs.map(m=>m.key)).size,
     duration:Math.max(3,...asset.animations.map(a=>a.duration)),source:asset};
+}
+
+function geometry(o){
+  let mesh;
+  switch(o.shape){
+    case 'Box':mesh=new RoundedBoxGeometry(1,1,1,6,o.bevel);break;
+    case 'Sphere':mesh=new THREE.SphereGeometry(.5,48,32);break;
+    case 'Cylinder':mesh=new THREE.CylinderGeometry(.5,.5,1,48,20);break;
+    case 'Cone':mesh=new THREE.ConeGeometry(.5,1,48,20);break;
+    case 'Ring':mesh=new THREE.TorusGeometry(.42,.065,16,72);break;
+    case 'Knot':mesh=new THREE.TorusKnotGeometry(.34,.105,120,18);break;
+    case 'Crystal':mesh=new THREE.IcosahedronGeometry(.55,0);break;
+    default:throw Error('Unknown mesh type');
+  }
+  if(o.twist||o.taper){
+    const p=mesh.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const y=p.getY(i),k=Math.max(.04,1+y*o.taper),a=y*o.twist*Math.PI/180;
+      const x=p.getX(i)*k,z=p.getZ(i)*k;
+      p.setXYZ(i,Math.cos(a)*x-Math.sin(a)*z,y,Math.sin(a)*x+Math.cos(a)*z);
+    }
+    mesh.computeVertexNormals();
+  }
+  return mesh;
 }
