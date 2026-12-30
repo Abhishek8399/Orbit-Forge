@@ -283,6 +283,8 @@ def skin(v,rig):
 
 class Character:
     weights = staticmethod(skin)
+    target_names = shapes
+    eye_scale = 1.
     soft_toon = False
 
     def __init__(self):
@@ -331,9 +333,9 @@ class Character:
             mat['emissiveFactor']=[min(1,c*glow) for c in rgb]
         if name in ('continuous skin','jawline'):
             drop=jaw_offset(p)
-            poses={k:p+drop*(mouth_shapes[k][2]-.21)/3.43 for k in ('aa','ee','ih','oh','oo','tdn','sh','grin','gasp','fear','shout')}
+            poses={**(poses or {}), **{k:p+drop*(mouth_shapes[k][2]-.21)/3.43 for k in ('aa','ee','ih','oh','oo','tdn','sh','grin','gasp','fear','shout')}}
         targets=[]
-        for key in shapes:
+        for key in self.target_names:
             dst=(poses or {}).get(key)
             if dst is None:
                 targets.append(dict(POSITION=self.zero(len(p))))
@@ -358,7 +360,7 @@ class Character:
             ibm.append(mat.T.ravel())
         nodes.append(dict(name='Avir',mesh=0,skin=0))
         bind=self.buffer(V(ibm,dtype='<f4'),'MAT4')
-        m=dict(name='Avir',primitives=self.primitives,weights=[0.]*len(shapes),extras=dict(targetNames=shapes))
+        m=dict(name='Avir',primitives=self.primitives,weights=[0.]*len(self.target_names),extras=dict(targetNames=self.target_names))
         if self.soft_toon:
             m['extras']['orbitSoftToon']=True
         doc=dict(asset=dict(version='2.0',generator='Orbit Forge / studio/avir.py',copyright='Original character, CC0-1.0'),
@@ -375,7 +377,7 @@ class Character:
             out.write(meta)
             out.write(struct.pack('<2I',len(self.raw),0x004e4942))
             out.write(self.raw)
-        print(path,'bytes',path.stat().st_size,'joints',len(bones),'targets',len(shapes),'parts',len(self.primitives))
+        print(path,'bytes',path.stat().st_size,'joints',len(bones),'targets',len(self.target_names),'parts',len(self.primitives))
 
 
 # Parametric patches have real depth. Evaluate the same topology at every
@@ -475,10 +477,11 @@ SKIN='b16c47'
 def eyes(model,depth):
     for s in [-1,1]:
         cx,cy,w=9.34,171.35,6.62
+        scale=model.eye_scale
 
         def pos(q,h,d=0):
-            x=s*(cx+w*q)
-            y=cy+h+.36*q
+            x=s*(cx+scale*w*q)
+            y=cy+h+.36*q if scale==1 else cy+scale*(h+.36*q)
             r=np.maximum(0,1-q*q-(h/7.55)**2)
             return x,y,depth(x,y)+.122+1.45*r+d
 
@@ -490,11 +493,27 @@ def eyes(model,depth):
             if top:return arch*((6.73 if key=='eyesWide' else 5.13)-.28*q)
             return -arch*(6.08 if key=='eyesWide' else 4.84)
 
+        def corner(q):
+            # Bring the two lid edges and liner down to the eyeball together.
+            # At an oblique angle, a floating rim otherwise projects past it.
+            return smooth((np.abs(q)-.88)/.115) if scale < 1 else 0.
+
         def eye(u,v,k):
+            if scale < 1:
+                q=sin((u-.5)*3.126)
+                arch=np.sqrt(1-q*q)
+                if k=='blink':
+                    h=-1.22*(1-q*q)+.02*arch*(v-.5)
+                else:
+                    h=(1-v)*lid(q,False,k)+v*lid(q,True,k)
+                # A small overlap under the lid prevents an exposed seam when
+                # interpolating between squint, rest and widened eyes.
+                return pos(q,h+.24*(v-.5)*arch,.16*corner(q))
             q=sin((u-.5)*3.122)
             h=np.sqrt(1-q*q)*(-6.13+v*(12.98-.28*q))
             return pos(q,h)
-        patch(model,'sclera','fff1d9',eye,cols=72,rows=38,reverse=s<0,rough=.89)
+        eye_poses=['blink','eyesWide'] if scale < 1 else ()
+        patch(model,'sclera','fff1d9',eye,eye_poses,cols=74 if scale<1 else 72,rows=38,reverse=s<0,rough=.89)
         # Irises stay round as the two shaped lid surfaces pass over them.
         for name,color,a,b,dx,dy,level in (
                 ('limbal ring','301c27',3.47,3.65,0,0,.063),
@@ -532,7 +551,7 @@ def eyes(model,depth):
                 high=np.sqrt(1-q*q)*((7.29-.27*q) if top else -6.53)
                 # Feather the lid into the face outside the cornea.
                 yy=h+(high-h)*v
-                x,level,front=pos(q,yy,.684*(1-v*v)+.09*sin(PI*v))
+                x,level,front=pos(q,yy,(.684-.469*corner(q))*(1-v*v)+.09*sin(PI*v))
                 edge=smooth((v-.7)/.3)
                 xx=x+s*q*.7*edge
                 level2=level+(.83 if top else -.8)*edge*np.sqrt(1-q*q)
@@ -540,12 +559,19 @@ def eyes(model,depth):
             patch(model,'upper lid' if top else 'lower lid',SKIN,eyelid,['blink','eyesWide'],
                   cols=74,rows=20,reverse=(s<0)==top,shade=soften_lid)
             def rim(u,v,k):
-                q=sin((u-.5)*3.131)
+                q=sin((u-.5)*(3.126 if scale<1 else 3.131))
                 h=lid(q,top,k)
                 wide=(.47+.36*u) if top else (.13+.19*u)
+                if scale < 1:
+                    # Stroke across the curvature at the canthus. A vertical
+                    # strip alone becomes subpixel-wide near the tangent.
+                    edge=corner(q)
+                    across=.15*q*(v-.45)*edge/w if k!='blink' else 0.
+                    return pos(q+(across if top else -across),h+wide*(v-.45)*(1-edge),
+                               .79-.513*edge+.06*sin(PI*v))
                 return pos(q,h+wide*(v-.45),.79+.06*sin(PI*v))
             patch(model,'lash' if top else 'lower rim','2a1620' if top else '7a3828',
-                  rim,['blink','eyesWide'],cols=72,rows=4,reverse=s<0)
+                  rim,['blink','eyesWide'],cols=74 if scale<1 else 72,rows=4,reverse=s<0)
         def brow(u,v,k):
             x=s*(2.48+14.5*u)
             arch=1.52*sin(PI*u)
@@ -600,7 +626,7 @@ mouth_shapes={
 }
 
 
-def mouth(model,depth):
+def mouth(model,depth,*,layered=False):
     for layer,color in [('inside','381324'),('teeth','fff2db'),('tongue','d35a60'),
                         ('upper lip','763525'),('lower lip','a64d37')]:
         def lips(u,v,k):
@@ -616,10 +642,12 @@ def mouth(model,depth):
                 y=(1-v)*low+v*high
             elif layer=='teeth':
                 y=high-(1-v)*(high-low)*tooth*(.02+.98*arch)
-                z=.515 if tooth>.01 else .253
+                # In close-ups the closed targets collapse to thin strips.
+                # Keep them ahead of the cavity through *all* in-betweens.
+                z=.515 if layered or tooth>.01 else .253
             elif layer=='tongue':
                 y=low+v*(high-low)*tongue*(.03+.97*arch)
-                z=.53 if tongue>.01 else .26
+                z=.53 if layered or tongue>.01 else .26
             elif layer=='upper lip':
                 y=high+v*(.58+.25*sin(2*PI*q)**2)*arch
                 z=.56+.2*sin(PI*v)-.2*v

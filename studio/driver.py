@@ -41,6 +41,20 @@ def rim(angle):
     return HUB+RADIUS*WHEEL@V([sin(angle),cos(angle),0])
 
 
+def solve_arm(sign, shoulder, wrist, pole, palm, chest):
+    """Return local upper arm, forearm and hand rotations for a world-space grip."""
+    upper, lower = V([sign*.13,-.26,0]), V([sign*.05,-.21,0])
+    distance = np.linalg.norm(wrist-shoulder)
+    if not abs(np.linalg.norm(upper)-np.linalg.norm(lower)) < distance < np.linalg.norm(upper)+np.linalg.norm(lower):
+        raise ValueError(f'Wrist {sign:+d} is outside arm reach ({distance:.4f} m)')
+    axis = unit(wrist-shoulder)
+    run = (upper@upper-lower@lower+distance**2)/(2*distance)
+    elbow = shoulder+run*axis+np.sqrt(upper@upper-run**2)*unit(pole-axis*(pole@axis))
+    ua = align(upper, elbow-shoulder)
+    fa = align(lower, wrist-elbow)
+    return xyz(chest.T@ua), xyz(ua.T@fa), xyz(fa.T@palm)
+
+
 def performance():
     lean, shoulder_lean = 16, 22
     joints = dict(spine=[lean,0,0], chest=[shoulder_lean-lean,0,0],
@@ -65,19 +79,9 @@ def performance():
             tangent = unit(np.cross(V([0,1.,0]),across))
             palm = np.column_stack([tangent,-across,np.cross(tangent,-across)])
             pole = V([-.81,-.36,-.8])
-        # Closed-form two-link solution; the pole keeps elbows outside the torso.
-        upper, lower = V([sign*.13,-.26,0]), V([sign*.05,-.21,0])
-        distance = np.linalg.norm(wrist-shoulder)
-        axis = unit(wrist-shoulder)
-        run = (upper@upper-lower@lower+distance**2)/(2*distance)
-        if run**2>upper@upper:
-            raise ValueError(f'Wrist {side} is outside arm reach ({distance:.3f} m)')
-        elbow = shoulder+run*axis+np.sqrt(upper@upper-run**2)*unit(pole-axis*(pole@axis))
-        ua = align(upper, elbow-shoulder)
-        fa = align(lower, wrist-elbow)
-        joints['upperArm'+side] = xyz(rx(-shoulder_lean)@ua)
-        joints['forearm'+side] = xyz(ua.T@fa)
-        joints['hand'+side] = xyz(fa.T@palm)
+        for name, rotation in zip(('upperArm','forearm','hand'),
+                                  solve_arm(sign, shoulder, wrist, pole, palm, rx(shoulder_lean))):
+            joints[name+side] = rotation
     expression = dict(worry=.51, archLeft=.32, browsDown=.21, lookLeft=.24,
                       lookUp=.03, blink=.162, frown=.41, whisper=.38)
     return dict(id='avir', shape='glb',
@@ -112,7 +116,7 @@ class Set:
             self.objects[-1]['id'] = label
 
 
-def cockpit(s):
+def cockpit(s, *, steering=None, hub=HUB, belt=None):
     for key, color in dict(shell='101528', leather='263347', insert='192137',
                             seam='50657b', roof='202135', window='182038',
                             rubber='0c1220', band='412c31', belt='263247',
@@ -167,6 +171,7 @@ def cockpit(s):
     s.box('buckle',[-.444,1.486,-.255],[.047,.105,.039],bevel=.2)
     s.box('rubber',[.239,.833,.06],[.061,.114,.058],[0,0,-23],.22)
     s.box('copper',[.224,.877,.077],[.046,.022,.048],[0,0,-23],.12)
+    belt_start = len(s.objects)
     for i in range(12):
         shift=(i-5.5)*.0041
         web=[[-.425,1.48,-.245],[-.241,1.398,.027],[-.192,1.37,.16],
@@ -175,10 +180,17 @@ def cockpit(s):
              [.214,.9,.09],[.232,.87,.072]]
         s.line('pinstripe' if i in (0,11) else 'shell',
                [[x+shift,y+.75*shift,z+.21*shift] for x,y,z in web],.00325)
+    if belt:
+        waist = V([0.,1.01,0.])
+        webbing = s.objects[belt_start:]
+        s.objects[belt_start:] = [dict(id='shoulder-belt',shape='group',pos=waist,keys=belt,
+                                     children=[dict(shape='group',pos=-waist,children=webbing)])]
     # Column, contoured wheel rim, central pad and forked spokes.
-    s.add('cylinder','shell',HUB+WHEEL@V([0,0,.149]),[.127,.307,.127],[90+TILT,0,0])
+    s.add('cylinder','shell',hub+WHEEL@V([0,0,.149]),[.127,.307,.127],[90+TILT,0,0])
+    wheel_start = len(s.objects)
     s.line('wheel',[rim(t) for t in np.linspace(0,2*PI,121)],.019,'wheel-rim')
-    for start, end in [(-1.27,-.27),(.82,1.31),(2.28,3.92)]:
+    wraps = [(-1.54,-1.12),(1.12,1.54),(2.28,3.92)] if steering else [(-1.27,-.27),(.82,1.31),(2.28,3.92)]
+    for start, end in wraps:
         s.line('rim',[rim(t) for t in np.linspace(start,end,32)],.0199)
     for t in (-1.44,1.44,PI):
         s.line('insert',[HUB, rim(t)],.026)
@@ -186,6 +198,15 @@ def cockpit(s):
     s.box('rim', HUB-WHEEL[:,2]*.013,[.206,.134,.081],[TILT,0,0],.33)
     s.box('wheel', HUB-WHEEL[:,2]*.033,[.181,.109,.067],[TILT,0,0],.29)
     s.box('copper', HUB-WHEEL[:,2]*.069,[.042,.009,.004],[TILT,0,0],.28)
+    if steering:
+        # Conjugate the changing steering angle by the column tilt. Camera and
+        # hands use this same world-space axis, independent of mesh topology.
+        s.line('copper',[rim(t) for t in np.linspace(-.055,.055,11)],.0206)
+        wheel = dict(shape='group',rot=[-TILT,0,0],pos=-WHEEL.T@HUB,
+                     children=s.objects[wheel_start:])
+        pivot = dict(id='steering',shape='group',keys=steering,children=[wheel])
+        s.objects[wheel_start:] = [dict(id='column',shape='group',pos=hub,
+                                        rot=[TILT,0,0],children=[pivot])]
     s.box('shell',[.444,.889,.866],[1.96,.409,.396],[5,0,0],.18)
     s.box('insert',[.44,1.036,.873],[1.918,.133,.316],[8,0,0],.24)
     for i in range(10):
@@ -202,7 +223,7 @@ def cockpit(s):
         s.line('indicator',[dial(0,0),dial(.54 if x>0 else -.78,.059)],.0028)
 
 
-def street(s):
+def street(s, *, road_keys=None, vehicle_keys=None):
     # Everything seen through the glass occupies the same space as the car.
     # Receding kerbs, buildings, headlamps and their pools on the road.
     for key, color in dict(road='142443', verge='152442', concrete='384974',
@@ -215,6 +236,7 @@ def street(s):
                              ('light','fff0c9',3.8),('reflex','5488ae',.28),('amber','ed904f',.64),
                              ('office','67a4ce',.45),('honey','c78751',.62)]:
         s.material(key,color,glow)
+    curb_start = len(s.objects)
     s.box('road',[0,-.098,-10],[60,.17,96],bevel=0)
     for x in (-5.6,-1.82,1.95,5.7):
         for z in np.arange(-40,12,4.5):
@@ -269,7 +291,11 @@ def street(s):
         for j in range(3):
             s.add('sphere','spruce',[x+.46*(j-1),2.38+.58*(j==1)+.45*sin(i),z+.3*j],
                   [1.56,1.64+.37*cos(j),1.32])
-    for x,z in [(-3.695,-4.23),(.36,-8.18),(-3.59,-19.81),(3.35,-16.2)]:
+    if road_keys:
+        curb = s.objects[curb_start:]
+        s.objects[curb_start:] = [dict(id='roadside',shape='group',keys=road_keys,children=curb)]
+    for index, (x,z) in enumerate([(-3.695,-4.23),(.36,-8.18),(-3.59,-19.81),(3.35,-16.2)]):
+        start = len(s.objects)
         s.box('taxi',[x,.655,z],[1.81,.688,3.98],bevel=.27)
         s.box('glass',[x,1.171,z-.24],[1.65,.74,2.39],bevel=.31)
         s.box('steel',[x,1.018,z+1.435],[1.653,.035,1.01],[5,0,0],.15)
@@ -286,6 +312,9 @@ def street(s):
             for j in range(7):
                 s.box('reflex' if j else 'ice',[p,.012,z+2.31+j*.378],
                       [.314-.021*j,.007,.304-.027*j],bevel=0)
+        if vehicle_keys:
+            s.objects[start:] = [dict(id=f'traffic-{index}',shape='group',keys=vehicle_keys[index],
+                                       children=s.objects[start:])]
 
 
 def scene(model, width=1280):

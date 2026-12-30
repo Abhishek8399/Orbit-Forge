@@ -134,3 +134,121 @@ func TestDriverContact(t *testing.T) {
 		t.Error("hand intersects rim")
 	}
 }
+
+var driveFilm = flag.String("drive-film", "", "optional blind-bend.json built by studio/drive_shot.py")
+
+// Evaluate the native skin and wheel hierarchy at every delivery frame. A
+// fixed hand can pass a radius-only check while the wheel slips under it, so
+// also measure the wrist in the rotating hub's coordinates.
+func TestMovingGrip(t *testing.T) {
+	if *driveFilm == "" {
+		t.Skip("use -drive-film with the generated night drive")
+	}
+	f, err := loadFilm(*driveFilm)
+	required(t, err)
+	if f.FPS != 30 || len(f.Shots) != 1 || f.Shots[0].Seconds != 6 || len(f.Shots[0].People) != 1 {
+		t.Fatal("expected one six-second, 30 fps driving shot")
+	}
+	sh := f.Shots[0]
+	actor := sh.People[0]
+	actor.Shape = "person"
+	set := f.Sets[sh.Set]
+	s, err := compile(Scene{Seconds: sh.Seconds, FPS: f.FPS, Camera: sh.Camera, Sky: set.Sky,
+		Materials: f.Materials, Objects: append(set.Objects, actor)}, filepath.Dir(*driveFilm))
+	required(t, err)
+	if len(s.skins) != 1 {
+		t.Fatal("expected one driver")
+	}
+	doc, err := readCharacter(s.dir, actor.File)
+	required(t, err)
+	r := s.skins[0]
+	body := r.parts[0]
+	left, right := map[int][]int{}, map[int][]int{}
+	parts := [2]map[int][]int{left, right}
+	hand := [2]int{-1, -1}
+	for j, nodeID := range r.joints {
+		for side, suffix := range []string{".L", ".R"} {
+			for digit, name := range []string{"hand", "thumb", "index", "middle", "ring", "little"} {
+				if doc.Nodes[nodeID].Name != name+suffix {
+					continue
+				}
+				if digit == 0 {
+					hand[side] = j
+				}
+				for i, w := range body.weights {
+					for k, amount := range w.weight {
+						if amount > .5 && w.joint[k] == j {
+							parts[side][digit] = append(parts[side][digit], i)
+						}
+					}
+				}
+			}
+		}
+	}
+	var column, steer, wheel Object
+	for _, o := range set.Objects {
+		if o.ID == "column" && len(o.Children) == 1 && len(o.Children[0].Children) == 1 {
+			column = o
+			steer = o.Children[0]
+			for _, rim := range steer.Children[0].Children {
+				if rim.ID == "wheel-rim" {
+					wheel = rim
+				}
+			}
+		}
+	}
+	if hand[0] < 0 || hand[1] < 0 || len(wheel.Path) < 5 || len(steer.Keys) == 0 {
+		t.Fatal("driver/wheel attachment points missing")
+	}
+	// Rim is circular, with a separate local transform to undo its static tilt.
+	mount := steer.Children[0]
+	oriented := Pose{mount.Pos, mount.Rot, one}.matrix()
+	radius := oriented.point(wheel.Path[0]).length()
+	for _, v := range wheel.Path {
+		p := oriented.point(v)
+		if math.Abs(p.Z) > 1e-5 || math.Abs(p.length()-radius) > 1e-5 {
+			t.Fatal("non-circular wheel")
+		}
+	}
+	base := Pose{column.Pos, column.Rot, one}.matrix()
+	var reference [2]V
+	var drift, lockedGap, palmGap, looseGap, worstOverlap float64
+	for frame := 0; frame < 180; frame++ {
+		now := float64(frame) / 30
+		angle, _, _ := track(steer.Keys, now, at(V{}), V{}, 0)
+		wheelSpace := base.compose(angle.matrix()).inverse()
+		palette := r.palette(now)
+		surface := body.pose(palette, r.expression(now), false)
+		for side, ids := range parts {
+			wrist := wheelSpace.point(palette[hand[side]].point(r.inverseBind[hand[side]].inverse().P))
+			if frame == 0 {
+				reference[side] = wrist
+			}
+			drift = max(drift, reference[side].sub(wrist).length())
+			for digit := 0; digit < 6; digit++ {
+				gap := math.Inf(1)
+				for _, i := range ids[digit] {
+					p := wheelSpace.point(surface.Vert[i].P)
+					gap = min(gap, math.Hypot(math.Hypot(p.X, p.Y)-radius, p.Z)-wheel.Radius)
+				}
+				if math.IsInf(gap, 1) {
+					t.Fatalf("missing side %d digit %d", side, digit)
+				}
+				worstOverlap = max(worstOverlap, -gap)
+				if digit < 2 {
+					palmGap = max(palmGap, gap)
+				}
+				if frame >= 126 && frame <= 156 {
+					lockedGap = max(lockedGap, gap)
+				}
+				if frame >= 102 && frame < 116 && digit >= 2 {
+					looseGap = max(looseGap, gap)
+				}
+			}
+		}
+	}
+	t.Logf("180 frames, wrists drift %.4f mm, palm/thumb clearance %.2f mm, largest fingertip clearance before/after squeeze %.2f / %.2f mm, maximum penetration %.2f mm", drift*1000, palmGap*1000, looseGap*1000, lockedGap*1000, worstOverlap*1000)
+	if drift > .0001 || palmGap > .002 || lockedGap > .002 || looseGap < .005 || worstOverlap > .002 {
+		t.Error("wheel slip, lost palm contact, absent squeeze or rim penetration")
+	}
+}

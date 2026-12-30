@@ -5,7 +5,7 @@ import avir as a
 from avir import V, PI, sin, cos, smooth, unit, patch, oval, sweep
 
 
-def shape(points):
+def shape(points, both=False, relax=0):
     """Reshape the same manifold and its fitted layers. Keep the original weights."""
     p = points.copy()
     x, y, z = points.T
@@ -36,7 +36,14 @@ def shape(points):
     thumb = smooth((36.05-.46*np.clip(72-y, 0, 9)-ax)/1.37)*hand
     d = np.maximum(0, 68.7-y)
     finger = hand*(1-thumb)
-    curl = np.where(x>0, .2755+.0004*(ax-42)+.019*smooth((ax-44)/2), .099+.004*(ax-42))
+    gripping = (x>0) | both
+    curl = np.where(gripping, .2755+.0004*(ax-42)+.019*smooth((ax-44)/2), .099+.004*(ax-42))
+    if relax:
+        # Keep thumb and heel of palm seated. The last two fingers stand off
+        # further until the driver closes them during the intake of breath.
+        opening = (relax*x>0)*smooth(d/3.)
+        curl -= opening*(.032+.107*smooth((ax-38)/9))
+        p[:, 0] += np.sign(x)*(ax-41.85)*.14*opening*finger*smooth(d/7)
     angle = d*curl
     p[:, 1] += finger*(d-sin(angle)/curl-z*sin(angle))
     p[:, 2] += finger*((cos(angle)-1)/curl+z*(cos(angle)-1))
@@ -46,15 +53,22 @@ def shape(points):
     # Rotate the thickness of the thumb along with its centreline. Simply
     # shearing its Z coordinate flattens the distal pad when viewed from above.
     t = length/9.8
-    roll = np.where(x>0, 1.08, .45)*smooth(length/3.3)
+    roll = np.where(gripping, 1.08, .45)*smooth(length/3.3)
     dz = z-(2*t-.8*t*t)
-    p[:, 1] += thumb*(np.where(x>0,.625,.25)*length-sin(roll)*dz)
-    p[:, 2] += thumb*((cos(roll)-1)*dz-np.where(x>0,1.,.48)*length)
+    p[:, 1] += thumb*(np.where(gripping,.625,.25)*length-sin(roll)*dz)
+    p[:, 2] += thumb*((cos(roll)-1)*dz-np.where(gripping,1.,.48)*length)
     return p
 
 
 class Driver(a.Character):
     soft_toon = True
+    eye_scale = .90
+
+    def __init__(self, both=False):
+        super().__init__()
+        self.both = both
+        if both:
+            self.target_names = a.shapes + ('relaxLeft', 'relaxRight')
 
     @staticmethod
     def weights(v, rig):
@@ -73,8 +87,8 @@ class Driver(a.Character):
 
     def part(self, name, color, v, f, rig='head', rough=1, glow=0, poses=None,
              bind=None, shade=None):
-        color = {'continuous skin': 'bc754e', 'ear': 'b76b45', 'upper lid': 'bc754e',
-                 'lower lid': 'bc754e', 'sclera': 'ffead1', 'brow': '32222b',
+        color = {'continuous skin': 'b47d65', 'ear': 'ad7058', 'upper lid': 'b47d65',
+                 'lower lid': 'b47d65', 'sclera': 'ffefdf', 'brow': '32222b',
                  'upper lip': '7b3630', 'lower lip': 'ae5540'}.get(name, color)
         if name == 'jawline':
             self.stubble(v)
@@ -96,7 +110,7 @@ class Driver(a.Character):
                 original = (points-V([0,146,0]))/scale+V([0,146,0])
                 return unit(unscaled(original, unit(n*scale))/scale)
             shade=fit
-        posed = shape(v)
+        posed = shape(v, self.both)
         if name == 'continuous skin':
             # Ease the web where the thumb pivots out of the original palm.
             # Keep the distal pad, webbing between other fingers and rig fixed.
@@ -110,6 +124,13 @@ class Driver(a.Character):
             for _ in range(5):
                 mean = np.stack([np.bincount(ix, axis) for axis in posed[dst].T],1)/degree[:,None]
                 posed[ids] += .59*influence[ids,None]*(mean-posed[ids])
+            if self.both:
+                # Preserve the softened thumb web across both additive targets.
+                poses = {}
+                for sign, key in [(1,'relaxLeft'), (-1,'relaxRight')]:
+                    dst = shape(v, True, sign)
+                    delta = dst-shape(v, True)
+                    poses[key] = posed+delta
         super().part(name, color, posed, f, rig, 1., glow, poses,
                      bind=v if bind is None else bind, shade=shade)
 
@@ -181,12 +202,23 @@ def tailoring(m, v, faces, tags):
                   cols=26, rows=3, reverse=sign<0,rig='body')
     # Fitted neckband, contrasting undershirt, placket and open rolled points.
     def band(u, t, k):
-        az = (u-.5)*PI*2
-        return (12.1-1.8*t)*sin(az), 135.5+6*t-4*cos(az), (11.9-2.1*t)*cos(az)+.52
-    patch(m, 'inside collar', '103b44', band, cols=72, rows=6, rig='body')
+        az=(u-.5)*2*PI
+        # Fold the collar back into the neck instead of ending on an open edge.
+        radius = 12.45-2.52*t+.53*sin(PI*t)
+        height = 133.9+7.55*t-(5.3-2.15*t)*cos(az)
+        return radius*sin(az),height,(radius+.67)*cos(az)+.43
+    def facing(u, t, k):
+        x,y,z = band(u,1.,k)
+        return x*(1-.38*t), y-.96*t-.82*t*t, (z-.43)*(1-.38*t)+.43
+    patch(m, 'neck band', '1b5058', band, cols=80, rows=12, rig='body')
+    patch(m, 'collar return', '12313e', facing, cols=80, rows=7, rig='body')
     def insert(u, t, k):
-        return (u-.5)*14.2*(.1+.9*t), 119+18.9*t, 15.36-2.76*t**2-.52*(2*u-1)**2*t
-    patch(m, 'brick undershirt', '923e32', insert, rig='body')
+        return (u-.5)*14.2*(.1+.9*t), 119+18.36*t-1.73*cos(PI*(u-.5)), 15.64-2.67*t**2-.52*(2*u-1)**2*t
+    patch(m, 'brick undershirt', '844037', insert, rig='body')
+    def binding(u,t,k):
+        x,y,z=insert(u,.959+.041*t,k)
+        return x,y,z+.085
+    patch(m, 'neck binding', '672e32', binding, cols=44, rows=3, rig='body')
     for s in (-1, 1):
         def lapel(u, t, k):
             # The inner and outer edges meet in a folded point at the chest.
@@ -321,15 +353,10 @@ def whiskers(m, depth):
                 y=159.49+.073*i-1.81*u**1.77+.079*(t-.5)
                 return x,y,depth(x,y)+.61
             patch(m,'fine whisker','48272a',stroke,cols=22,rows=2,reverse=s<0)
-        def crow(u,t,k):
-            x=s*(8.61+6.46*u)
-            y=165.22+1.02*u+1.51*u*u+(.019+.16*sin(PI*u))*(t-.5)
-            return x,y,depth(x,y)+.11
-        patch(m,'lower lid crease','9c5239',crow,cols=30,rows=2,reverse=s<0)
 
 
-def build(path):
-    model = Driver()
+def build(path, *, both=False):
+    model = Driver(both)
     v, faces, tags = a.body()
     depth = a.cheek_depth(v)
     # Ease the hidden upper sleeve lining inwards, leaving the neck/cuffs intact.
@@ -339,7 +366,7 @@ def build(path):
     tailoring(model, v, faces, tags)
     a.beard(model, v)
     a.eyes(model, depth)
-    a.mouth(model, depth)
+    a.mouth(model, depth, layered=True)
     whiskers(model, depth)
     hair(model)
     model.write(path)
