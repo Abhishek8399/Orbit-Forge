@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-const version = "2.0.0-preview.3"
+const version = "2.0.0-preview.4"
 const help = `Orbit Forge   |   Local 3D engine
 
   orbitforge check scene.json
@@ -36,6 +36,7 @@ const help = `Orbit Forge   |   Local 3D engine
   orbitforge voice preview films/voice.json -o out/voice.wav
   orbitforge doctor
   orbitforge studio [-no-open]   (local editor with voice generation)
+  orbitforge paper [-no-open]   (Paper Studio: drawn 3D films, checks, sound, video to 4K, timeline)
   orbitforge editor -o cut.html [-movie reel.mp4 -film film.json [-layers]] [-reel]
   orbitforge editor -o portrait.html -portrait actor.glb -voice line.wav -reel
   orbitforge mcp    (local desktop connector over stdio)
@@ -69,6 +70,9 @@ func run(args []string) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
 		fmt.Print(help)
 		return nil
+	}
+	if args[0] == "paper" {
+		return paperCLI(args[1:])
 	}
 	if args[0] == "studio" {
 		return studioCLI(args[1:])

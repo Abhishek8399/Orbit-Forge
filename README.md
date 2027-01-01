@@ -50,6 +50,10 @@ Claude Code reads [project instructions](https://code.claude.com/docs/en/memory)
 
 > Open the Orbit Forge editor. Select Arrival in the sample film and add the caption बारिश आ गई. Confirm each edit through orbit_status, then pause so I can review the frame.
 
+## Paper Studio
+
+Run `orbitforge paper`, or **Open-Paper-Studio.cmd** in the Windows folder. It draws inked 3D films in Chrome on this computer, follows Hindi voices with the lips, makes outdoor sound, checks the movement and joins whole episodes up to 4K. See [Paper Studio](paper/README.md).
+
 ## Pick the right starting point
 
 | Goal | Start here | Deliverable |

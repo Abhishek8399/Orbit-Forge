@@ -5,3 +5,10 @@
 .orbit-*
 .DS_Store
 Thumbs.db
+/paper/jobs/
+/paper/results/
+/paper/out/
+/paper/inbox/
+/paper/notes.jsonl
+/paper/films/*
+!/paper/films/README.md
